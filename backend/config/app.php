@@ -15,4 +15,6 @@ return [
     'stripe_webhook_secret' => env('STRIPE_WEBHOOK_SECRET', 'whsec_mock_stripe_secret'),
     'adyen_hmac_secret' => env('ADYEN_HMAC_SECRET', 'whsec_mock_adyen_secret'),
     'order_expiry_minutes' => (int) env('ORDER_EXPIRY_MINUTES', 15),
+    'meilisearch_host' => env('MEILISEARCH_HOST', ''),
+    'meilisearch_key' => env('MEILISEARCH_KEY', ''),
 ];

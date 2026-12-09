@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Modules\Order\Domain\OrderStatus;
 use App\Modules\Payment\Infrastructure\CircuitBreaker;
 use App\Modules\Payment\Infrastructure\WebhookSignatureVerifier;
+use App\Modules\Search\Infrastructure\MeilisearchClient;
 use App\Shared\Domain\DomainException;
 use App\Shared\Domain\Money;
 use App\Shared\Http\Middleware\RequestContextMiddleware;
@@ -75,5 +76,22 @@ final class DomainAndResilienceTest extends TestCase
         $ttl = HighTrafficCache::jitterTtl(100);
         $this->assertGreaterThanOrEqual(85, $ttl);
         $this->assertLessThanOrEqual(115, $ttl);
+    }
+
+    public function testMeilisearchPayloadBuilder(): void
+    {
+        $payload = MeilisearchClient::buildPayload([
+            'q' => 'hoodie',
+            'category' => 'tops',
+            'min_price' => 2000,
+            'max_price' => 10000,
+            'sort' => 'price_asc',
+            'page' => 2,
+            'per_page' => 12,
+        ]);
+
+        $this->assertSame('hoodie', $payload['q']);
+        $this->assertSame('category_slug = "tops" AND base_price_cents >= 2000 AND base_price_cents <= 10000', $payload['filter']);
+        $this->assertSame(['base_price_cents:asc'], $payload['sort']);
     }
 }

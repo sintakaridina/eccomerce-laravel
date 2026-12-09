@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Application;
 
+use App\Modules\Search\Infrastructure\MeilisearchClient;
 use App\Shared\Domain\DomainException;
 use App\Shared\Infrastructure\Cache\HighTrafficCache;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,10 @@ use Illuminate\Support\Str;
 
 final class CatalogService
 {
-    public function __construct(private readonly HighTrafficCache $cache) {}
+    public function __construct(
+        private readonly HighTrafficCache $cache,
+        private readonly ?MeilisearchClient $meili = null,
+    ) {}
 
     /** @return list<array<string, mixed>> */
     public function listCategories(): array
@@ -47,7 +51,15 @@ final class CatalogService
         $prefix = $isSearch ? 'search' : 'prod:list';
         $cacheKey = sprintf('v%d:%s:%s', $this->cache->catalogVersion(), $prefix, $sig);
 
-        return $this->cache->remember($cacheKey, $isSearch ? 180 : 300, function () use ($isSearch, $queryStr, $category, $sort, $minPrice, $maxPrice, $page, $perPage): array {
+        return $this->cache->remember($cacheKey, $isSearch ? 180 : 300, function () use ($filters, $isSearch, $queryStr, $category, $sort, $minPrice, $maxPrice, $page, $perPage): array {
+            if ($isSearch && $this->meili !== null && $this->meili->enabled()) {
+                $this->meili->ensureSynced(fn (): array => $this->loadMeiliDocuments());
+                $meiliRes = $this->meili->search($filters);
+                if ($meiliRes !== null) {
+                    return $meiliRes;
+                }
+            }
+
             $where = ['p.deleted_at IS NULL', "p.status = 'active'"];
             $bindings = [];
 
@@ -275,5 +287,21 @@ final class CatalogService
             's3_key' => $key,
             'url' => "{$publicBase}/{$bucket}/{$key}",
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function loadMeiliDocuments(): array
+    {
+        $rows = DB::connection('pgsql')->select(
+            "SELECT p.id, p.category_id, c.slug AS category_slug, p.name, p.slug, p.description, p.brand,
+                    p.base_price_cents, p.currency, p.rating_avg, p.rating_count,
+                    EXTRACT(EPOCH FROM p.created_at)::bigint AS created_at_unix,
+                    (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image
+             FROM products p
+             JOIN categories c ON c.id = p.category_id
+             WHERE p.deleted_at IS NULL AND p.status = 'active'"
+        );
+
+        return array_map(static fn (object $r): array => (array) $r, $rows);
     }
 }

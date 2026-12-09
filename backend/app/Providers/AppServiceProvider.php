@@ -7,12 +7,17 @@ namespace App\Providers;
 use App\Modules\Checkout\Application\CheckoutService;
 use App\Modules\Customer\Infrastructure\JwtTokenService;
 use App\Modules\Payment\Infrastructure\PaymentGatewayClient;
+use App\Modules\Search\Infrastructure\MeilisearchClient;
 use Illuminate\Support\ServiceProvider;
 
 final class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(MeilisearchClient::class, fn () => new MeilisearchClient(
+            host: (string) config('app.meilisearch_host'),
+            apiKey: (string) config('app.meilisearch_key'),
+        ));
         $this->app->singleton(JwtTokenService::class, fn () => new JwtTokenService(
             secret: (string) config('app.jwt_secret'),
             accessTtlSeconds: (int) config('app.access_token_ttl'),

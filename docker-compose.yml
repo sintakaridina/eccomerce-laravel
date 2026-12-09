@@ -41,6 +41,19 @@ services:
       timeout: 3s
       retries: 10
 
+  meilisearch:
+    image: getmeili/meilisearch:v1.13
+    environment:
+      MEILI_MASTER_KEY: dev_meili_master_key_32chars
+      MEILI_ENV: development
+    ports:
+      - "7700:7700"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   minio:
     image: pgsty/minio:latest
     command: server /data --console-address ":9001"
@@ -105,11 +118,14 @@ services:
       S3_BUCKET: ecommerce-media
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_KEY: dev_meili_master_key_32chars
       SENTRY_LARAVEL_DSN: ${SENTRY_DSN:-}
     depends_on:
       postgres: { condition: service_healthy }
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
+      meilisearch: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
       payment-mock: { condition: service_started }
 
