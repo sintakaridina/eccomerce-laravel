@@ -8,6 +8,7 @@ const { request } = useShopApi();
 const provider = ref<'stripe' | 'adyen'>('stripe');
 const addresses = ref<Address[]>([]);
 const selectedAddressId = ref('');
+const showNewAddress = ref(false);
 const newAddress = reactive({
   label: 'Home',
   recipient_name: '',
@@ -26,9 +27,17 @@ onMounted(async () => {
   if (user.value) {
     const res = await request<{ data: Address[] }>('/api/v1/me/addresses');
     addresses.value = res.data;
-    if (res.data.length) selectedAddressId.value = res.data[0].id;
+    if (res.data.length) {
+      selectedAddressId.value = res.data[0].id;
+    } else {
+      showNewAddress.value = true;
+    }
   }
 });
+
+const estimatedTax = computed(() => Math.floor(((cart.value?.subtotal_cents ?? 0) * 1000) / 10000));
+const estimatedShipping = computed(() => ((cart.value?.subtotal_cents ?? 0) >= 10000 ? 0 : 500));
+const estimatedTotal = computed(() => (cart.value?.subtotal_cents ?? 0) + estimatedTax.value + estimatedShipping.value);
 
 async function createAddressAndSelect() {
   const created = await request<Address>('/api/v1/me/addresses', {
@@ -37,12 +46,13 @@ async function createAddressAndSelect() {
   });
   addresses.value.push(created);
   selectedAddressId.value = created.id;
+  showNewAddress.value = false;
 }
 
 async function submitCheckout() {
   errorMsg.value = '';
   if (!selectedAddressId.value) {
-    errorMsg.value = 'Please select or add a shipping address.';
+    errorMsg.value = 'Please select or save a shipping address first.';
     return;
   }
   submitting.value = true;
@@ -58,7 +68,7 @@ async function submitCheckout() {
     });
     await fetchCart();
   } catch (e: unknown) {
-    errorMsg.value = e instanceof Error ? e.message : 'Checkout failed';
+    errorMsg.value = e instanceof Error ? e.message : 'Checkout failed.';
   } finally {
     submitting.value = false;
   }
@@ -66,78 +76,174 @@ async function submitCheckout() {
 </script>
 
 <template>
-  <div v-if="!user" class="py-16 text-center space-y-4">
-    <h1 class="text-2xl font-bold">Please Sign In to Checkout</h1>
-    <UButton to="/account">Go to Sign In</UButton>
-  </div>
-
-  <div v-else-if="checkoutResult" class="max-w-xl mx-auto">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-bold text-green-600">Order Created: {{ checkoutResult.order.order_number }}</h1>
-      </template>
-      <div class="space-y-3">
-        <p>Status: <UBadge>{{ checkoutResult.order.status }}</UBadge></p>
-        <p>Total: <strong>{{ formatMoney(checkoutResult.order.total_cents, checkoutResult.order.currency) }}</strong></p>
-        <p>Provider: <strong class="uppercase">{{ checkoutResult.payment.provider }}</strong> (<code>{{ checkoutResult.payment.provider_payment_id }}</code>)</p>
-        <UButton :to="checkoutResult.payment.sandbox_url" target="_blank" external block size="lg">
-          Open Payment Sandbox Simulator (Approve / Decline)
-        </UButton>
-        <UButton to="/account" variant="outline" block>View Order History</UButton>
-      </div>
-    </UCard>
-  </div>
-
-  <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    <div class="lg:col-span-2 space-y-6">
-      <UCard>
-        <template #header><h2 class="font-semibold">1. Shipping Address</h2></template>
-        <div v-if="addresses.length" class="space-y-2 mb-4">
-          <label v-for="a in addresses" :key="a.id" class="flex items-center gap-2 p-3 border rounded-lg cursor-pointer">
-            <input v-model="selectedAddressId" type="radio" :value="a.id" />
-            <span><strong>{{ a.label }}</strong> — {{ a.recipient_name }}, {{ a.line1 }}, {{ a.city }} {{ a.postal_code }}</span>
-          </label>
-        </div>
-        <form class="grid grid-cols-1 sm:grid-cols-2 gap-3" @submit.prevent="createAddressAndSelect">
-          <UInput v-model="newAddress.recipient_name" placeholder="Recipient Name" required />
-          <UInput v-model="newAddress.line1" placeholder="Street Address" required />
-          <UInput v-model="newAddress.city" placeholder="City" required />
-          <UInput v-model="newAddress.postal_code" placeholder="Postal Code" required />
-          <UButton type="submit" variant="soft" class="sm:col-span-2">Save New Address</UButton>
-        </form>
-      </UCard>
-
-      <UCard>
-        <template #header><h2 class="font-semibold">2. Payment Sandbox Provider</h2></template>
-        <div class="flex gap-4">
-          <UButton :variant="provider === 'stripe' ? 'solid' : 'outline'" @click="provider = 'stripe'">
-            Stripe Sandbox
-          </UButton>
-          <UButton :variant="provider === 'adyen' ? 'solid' : 'outline'" @click="provider = 'adyen'">
-            Adyen Sandbox
-          </UButton>
-        </div>
-      </UCard>
+  <div class="max-w-[90rem] mx-auto px-6 pb-24">
+    <div class="pt-12 pb-8 text-center">
+      <p class="text-[13px] text-[#5c5e62] mb-2">Secure Sandbox Checkout</p>
+      <h1 class="text-[40px]/[1.1] font-medium text-neutral-950">Checkout</h1>
     </div>
 
-    <UCard class="h-fit">
-      <template #header><h2 class="font-semibold">Order Summary</h2></template>
-      <div class="space-y-2 text-sm">
-        <div v-for="item in cart?.items ?? []" :key="item.id" class="flex justify-between">
-          <span>{{ item.product_name }} × {{ item.quantity }}</span>
-          <span>{{ formatMoney(item.line_total_cents, cart?.currency) }}</span>
-        </div>
-        <div class="border-t pt-2 flex justify-between font-bold text-base">
-          <span>Subtotal</span>
-          <span>{{ formatMoney(cart?.subtotal_cents ?? 0, cart?.currency) }}</span>
-        </div>
+    <div v-if="!user" class="max-w-md mx-auto py-12 text-center space-y-5 rounded-lg border border-[#ededed] p-8">
+      <UIcon name="i-lucide-lock" class="size-10 mx-auto text-neutral-400" />
+      <p class="text-[15px] text-[#5c5e62]">Please sign in to complete your order and reserve inventory.</p>
+      <UButton to="/account" size="xl" block class="bg-neutral-950 text-white hover:bg-neutral-800">
+        Sign in to continue
+      </UButton>
+    </div>
+
+    <div v-else-if="checkoutResult" class="max-w-xl mx-auto rounded-lg border border-[#ededed] bg-white p-8 space-y-6 text-center">
+      <div class="mx-auto size-12 rounded-full bg-green-50 flex items-center justify-center">
+        <UIcon name="i-lucide-check" class="size-6 text-green-700" />
       </div>
-      <p v-if="errorMsg" class="text-sm text-red-500 mt-3">{{ errorMsg }}</p>
-      <template #footer>
-        <UButton block size="lg" :loading="submitting" :disabled="!cart?.items?.length" @click="submitCheckout">
-          Place Order &amp; Pay
+      <div>
+        <p class="text-sm text-[#5c5e62]">Order placed</p>
+        <h2 class="text-2xl font-medium text-neutral-950 mt-1">{{ checkoutResult.order.order_number }}</h2>
+      </div>
+      <dl class="border-y border-[#ededed] py-4 text-sm space-y-2 text-left">
+        <div class="flex justify-between">
+          <dt class="text-[#5c5e62]">Status</dt>
+          <dd class="font-medium capitalize text-neutral-950">{{ checkoutResult.order.status.replace('_', ' ') }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-[#5c5e62]">Payment Provider</dt>
+          <dd class="font-medium uppercase text-neutral-950">{{ checkoutResult.payment.provider }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-[#5c5e62]">Payment Reference</dt>
+          <dd class="font-mono text-xs text-neutral-950">{{ checkoutResult.payment.provider_payment_id }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-[#5c5e62]">Total</dt>
+          <dd class="font-medium text-neutral-950">{{ formatMoney(checkoutResult.order.total_cents, checkoutResult.order.currency) }}</dd>
+        </div>
+      </dl>
+      <div class="space-y-3">
+        <UButton :to="checkoutResult.payment.sandbox_url" target="_blank" external block size="xl" class="bg-neutral-950 text-white hover:bg-neutral-800">
+          Open Payment Sandbox Simulator (Approve / Decline)
         </UButton>
-      </template>
-    </UCard>
+        <UButton to="/account" variant="soft" color="neutral" block size="xl">
+          View order history
+        </UButton>
+      </div>
+    </div>
+
+    <div v-else class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <div class="lg:col-span-7 space-y-8">
+        <!-- 1. Shipping Address -->
+        <section class="rounded-lg border border-[#ededed] bg-white p-6 sm:p-8 space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-medium text-neutral-950">1. Shipping address</h2>
+            <UButton
+              v-if="addresses.length"
+              size="sm"
+              color="neutral"
+              variant="soft"
+              :label="showNewAddress ? 'Cancel' : 'Add new'"
+              @click="showNewAddress = !showNewAddress"
+            />
+          </div>
+
+          <div v-if="addresses.length" class="space-y-2.5">
+            <label
+              v-for="a in addresses"
+              :key="a.id"
+              class="flex items-start gap-3 rounded-lg border p-4 cursor-pointer transition"
+              :class="selectedAddressId === a.id ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
+            >
+              <input v-model="selectedAddressId" type="radio" :value="a.id" class="mt-1 accent-neutral-950" />
+              <div class="text-sm">
+                <p class="font-medium text-neutral-950">{{ a.label }} · {{ a.recipient_name }}</p>
+                <p class="text-[#5c5e62]">{{ a.line1 }}, {{ a.city }} {{ a.postal_code }}</p>
+              </div>
+            </label>
+          </div>
+
+          <form v-if="showNewAddress" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2" @submit.prevent="createAddressAndSelect">
+            <UInput v-model="newAddress.recipient_name" placeholder="Recipient name" required />
+            <UInput v-model="newAddress.line1" placeholder="Street address" required />
+            <UInput v-model="newAddress.city" placeholder="City" required />
+            <UInput v-model="newAddress.postal_code" placeholder="Postal code" required />
+            <UButton type="submit" size="xl" color="neutral" variant="soft" class="sm:col-span-2">
+              Save shipping address
+            </UButton>
+          </form>
+        </section>
+
+        <!-- 2. Payment Provider -->
+        <section class="rounded-lg border border-[#ededed] bg-white p-6 sm:p-8 space-y-5">
+          <h2 class="text-xl font-medium text-neutral-950">2. Payment sandbox</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <button
+              type="button"
+              class="rounded-lg border p-5 text-left transition"
+              :class="provider === 'stripe' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
+              @click="provider = 'stripe'"
+            >
+              <p class="font-medium text-neutral-950">Stripe Sandbox</p>
+              <p class="text-xs text-[#5c5e62] mt-1">PaymentIntents API + HMAC webhook</p>
+            </button>
+            <button
+              type="button"
+              class="rounded-lg border p-5 text-left transition"
+              :class="provider === 'adyen' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
+              @click="provider = 'adyen'"
+            >
+              <p class="font-medium text-neutral-950">Adyen Sandbox</p>
+              <p class="text-xs text-[#5c5e62] mt-1">Payments v71 API + HMAC notification</p>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Order Summary -->
+      <aside class="lg:col-span-5">
+        <div class="sticky top-24 rounded-lg bg-[#f4f4f4] p-6 sm:p-8 space-y-5">
+          <h2 class="text-xl font-medium text-neutral-950">Order summary</h2>
+
+          <div class="divide-y divide-[#ededed] text-sm">
+            <div v-for="item in cart?.items ?? []" :key="item.id" class="py-3 flex justify-between gap-4">
+              <div>
+                <p class="font-medium text-neutral-950">{{ item.product_name }}</p>
+                <p class="text-xs text-[#5c5e62]">{{ item.variant_name }} × {{ item.quantity }}</p>
+              </div>
+              <span class="font-medium text-neutral-950">{{ formatMoney(item.line_total_cents, cart?.currency) }}</span>
+            </div>
+          </div>
+
+          <dl class="border-t border-[#d0d1d2] pt-4 space-y-2 text-sm">
+            <div class="flex justify-between text-[#5c5e62]">
+              <dt>Subtotal</dt>
+              <dd>{{ formatMoney(cart?.subtotal_cents ?? 0, cart?.currency) }}</dd>
+            </div>
+            <div class="flex justify-between text-[#5c5e62]">
+              <dt>Estimated tax (10%)</dt>
+              <dd>{{ formatMoney(estimatedTax, cart?.currency) }}</dd>
+            </div>
+            <div class="flex justify-between text-[#5c5e62]">
+              <dt>Shipping</dt>
+              <dd>{{ estimatedShipping === 0 ? 'Free' : formatMoney(estimatedShipping, cart?.currency) }}</dd>
+            </div>
+            <div class="flex justify-between border-t border-[#d0d1d2] pt-3 text-base font-medium text-neutral-950">
+              <dt>Total</dt>
+              <dd>{{ formatMoney(estimatedTotal, cart?.currency) }}</dd>
+            </div>
+          </dl>
+
+          <p v-if="errorMsg" class="rounded-md bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            {{ errorMsg }}
+          </p>
+
+          <UButton
+            block
+            size="xl"
+            class="bg-neutral-950 text-white hover:bg-neutral-800"
+            :loading="submitting"
+            :disabled="!cart?.items?.length"
+            @click="submitCheckout"
+          >
+            Place order &amp; pay
+          </UButton>
+        </div>
+      </aside>
+    </div>
   </div>
 </template>
