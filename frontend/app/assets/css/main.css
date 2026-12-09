@@ -11,6 +11,7 @@
 }
 
 :root {
+  color-scheme: light;
   --ui-header-height: 3.75rem;
   --ui-container: 90rem;
   --ui-primary: var(--ui-color-neutral-950);

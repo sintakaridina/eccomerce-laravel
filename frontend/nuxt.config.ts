@@ -5,6 +5,9 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
   modules: ['@nuxt/ui'],
+  ui: {
+    colorMode: false,
+  },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     apiInternalUrl: process.env.NUXT_API_INTERNAL_URL || '',

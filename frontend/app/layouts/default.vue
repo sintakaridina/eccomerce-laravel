@@ -149,17 +149,17 @@ function submitSearch() {
     </footer>
 
     <!-- Search Modal -->
-    <UModal v-model:open="searchOpen" title="Search products">
+    <UModal v-model:open="searchOpen" title="Search products" :ui="{ content: 'bg-white text-neutral-950' }">
       <template #body>
         <form class="flex gap-2" @submit.prevent="submitSearch">
           <UInput v-model="searchQuery" icon="i-lucide-search" placeholder="Search hoodies, jackets, shoes..." class="flex-1" autofocus />
-          <UButton type="submit" class="bg-neutral-950 text-white">Search</UButton>
+          <UButton type="submit" class="bg-neutral-950 text-white hover:bg-neutral-800">Search</UButton>
         </form>
       </template>
     </UModal>
 
     <!-- Slideover Cart Drawer -->
-    <USlideover v-model:open="isCartOpen" title="Cart">
+    <USlideover v-model:open="isCartOpen" title="Cart" :ui="{ content: 'bg-white text-neutral-950', header: 'border-b border-[#ededed]', footer: 'border-t border-[#ededed] bg-white' }">
       <template #body>
         <div v-if="!cart || cart.items.length === 0" class="py-16 text-center text-[#5c5e62]">
           Your cart is empty.
@@ -171,17 +171,17 @@ function submitSearch() {
               <p class="text-xs text-[#5c5e62]">{{ item.variant_name }} · {{ formatMoney(item.unit_price_cents, cart.currency) }}</p>
             </div>
             <div class="flex items-center gap-1.5">
-              <UButton size="xs" variant="outline" color="neutral" @click="item.quantity > 1 ? updateQuantity(item.id, item.quantity - 1) : removeItem(item.id)">-</UButton>
-              <span class="w-6 text-center text-sm">{{ item.quantity }}</span>
-              <UButton size="xs" variant="outline" color="neutral" @click="updateQuantity(item.id, item.quantity + 1)">+</UButton>
-              <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" @click="removeItem(item.id)" />
+              <UButton size="xs" variant="outline" color="neutral" class="text-neutral-950 border-[#d0d1d2]" @click="item.quantity > 1 ? updateQuantity(item.id, item.quantity - 1) : removeItem(item.id)">-</UButton>
+              <span class="w-6 text-center text-sm font-medium text-neutral-950">{{ item.quantity }}</span>
+              <UButton size="xs" variant="outline" color="neutral" class="text-neutral-950 border-[#d0d1d2]" @click="updateQuantity(item.id, item.quantity + 1)">+</UButton>
+              <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" class="text-neutral-600 hover:text-red-600" @click="removeItem(item.id)" />
             </div>
           </div>
         </div>
       </template>
       <template #footer>
         <div class="w-full space-y-3">
-          <div class="flex justify-between text-base font-medium">
+          <div class="flex justify-between text-base font-medium text-neutral-950">
             <span>Subtotal</span>
             <span>{{ formatMoney(cart?.subtotal_cents ?? 0, cart?.currency) }}</span>
           </div>
