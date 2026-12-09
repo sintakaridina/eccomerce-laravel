@@ -199,16 +199,22 @@ async function submitCheckout() {
               @click="provider = 'stripe'"
             >
               <div class="flex items-center justify-between w-full">
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-3">
                   <span
-                    class="flex size-5 items-center justify-center rounded-full border-2"
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full border-2"
                     :class="provider === 'stripe' ? 'border-neutral-950' : 'border-[#d0d1d2]'"
                   >
                     <span v-if="provider === 'stripe'" class="size-2.5 rounded-full bg-neutral-950" />
                   </span>
-                  <span class="inline-flex items-center rounded-md bg-[#635BFF] px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">
-                    stripe
-                  </span>
+                  <!-- Stripe Official Wordmark SVG -->
+                  <svg class="h-6 w-auto" viewBox="0 0 60 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Stripe">
+                    <path
+                      fill-rule="evenodd"
+                      clip-rule="evenodd"
+                      d="M59.64 14.28C59.64 10.17 57.65 6.93 53.85 6.93C50.03 6.93 47.72 10.17 47.72 14.24C47.72 19.07 50.45 21.5 54.37 21.5C56.28 21.5 57.72 21.07 58.81 20.46V17.24C57.72 17.79 56.47 18.13 54.89 18.13C53.34 18.13 51.97 17.58 51.79 15.7H59.6C59.6 15.49 59.64 14.65 59.64 14.28ZM51.75 12.76C51.75 10.96 52.85 10.21 53.85 10.21C54.83 10.21 55.87 10.96 55.87 12.76H51.75ZM41.52 6.93C39.95 6.93 38.94 7.67 38.38 8.18L38.17 7.19H34.62V25L38.65 24.14L38.66 19.83C39.24 20.25 40.1 20.85 41.5 20.85C44.37 20.85 46.98 18.54 46.98 13.84C46.96 9.54 44.32 6.93 41.52 6.93ZM40.55 17.34C39.6 17.34 39.04 17 38.66 16.58L38.64 11.42C39.06 10.95 39.64 10.63 40.55 10.63C42.01 10.63 43.02 12.27 43.02 13.97C43.02 15.71 42.03 17.34 40.55 17.34ZM29.4 5.95L33.45 5.09V1.82L29.4 2.67V5.95ZM33.45 7.21H29.4V21.22H33.45V7.21ZM25.07 8.4L24.81 7.21H21.33V21.22H25.37V11.73C26.32 10.48 27.94 10.71 28.44 10.89V7.21C27.92 7.01 26.02 6.66 25.07 8.4ZM17 3.74L13.06 4.58L13.04 17.53C13.04 19.92 14.84 21.51 17.24 21.51C18.56 21.51 19.53 21.27 20.06 20.98V17.71C19.55 17.92 17.01 18.65 17.01 16.29V10.61H20.06V7.21H17.01L17 3.74ZM5.59 11.27C5.59 10.64 6.11 10.4 6.96 10.4C8.19 10.4 9.74 10.77 10.97 11.44V7.64C9.63 7.11 8.31 6.9 6.96 6.9C3.68 6.9 1.5 8.61 1.5 11.48C1.5 15.95 7.66 15.24 7.66 17.16C7.66 17.9 7.02 18.14 6.12 18.14C4.79 18.14 3.09 17.59 1.74 16.85V20.7C3.23 21.34 4.74 21.61 6.12 21.61C9.48 21.61 11.79 19.95 11.79 17.05C11.77 12.23 5.59 13.09 5.59 11.27Z"
+                      fill="#635BFF"
+                    />
+                  </svg>
                 </div>
                 <span
                   v-if="provider === 'stripe'"
@@ -219,14 +225,31 @@ async function submitCheckout() {
               </div>
 
               <div>
-                <p class="font-medium text-neutral-950">Pay with Stripe</p>
-                <p class="text-xs text-[#5c5e62] mt-1">Fast &amp; secure credit or debit card checkout.</p>
+                <p class="font-medium text-neutral-950">Credit or debit card</p>
+                <p class="text-xs text-[#5c5e62] mt-1">Instant encrypted card payment processed by Stripe.</p>
               </div>
 
-              <div class="flex flex-wrap gap-1.5">
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Visa</span>
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Mastercard</span>
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Amex</span>
+              <div class="flex items-center gap-2">
+                <!-- Visa SVG -->
+                <span class="inline-flex h-7 w-11 items-center justify-center rounded border border-[#e5e5e5] bg-white px-1.5">
+                  <svg viewBox="0 0 48 16" class="h-3.5 w-auto" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Visa">
+                    <path d="M19.2 1.2L16.1 14.8H12.4L15.5 1.2H19.2ZM34.5 10.1L36.4 4.8L37.5 10.1H34.5ZM38.6 14.8H42L39 1.2H35.9C35.1 1.2 34.4 1.7 34.1 2.4L28.8 14.8H32.7L33.5 12.6H38.2L38.6 14.8ZM28.9 10.4C28.9 6.8 23.9 6.6 24 5C24 4.5 24.5 4 25.5 3.9C26.7 3.8 28.2 4.1 29.2 4.6L29.9 1.5C28.9 1.1 27.6 0.8 26 0.8C22.3 0.8 19.7 2.8 19.7 5.6C19.7 7.7 21.6 8.8 23 9.5C24.4 10.2 24.9 10.7 24.9 11.3C24.9 12.3 23.7 12.7 22.6 12.7C21 12.7 19.9 12.3 19.1 11.9L18.4 15.1C19.4 15.5 21 15.9 22.7 15.9C26.6 15.9 28.9 13.9 28.9 10.4ZM12.9 1.2L7 14.8H3.1L0.2 3.8C0 3.1 -0.1 2.8 -0.6 2.5C-1.4 2.1 -2.7 1.7 -3.8 1.4L-3.7 1.2H2.5C3.3 1.2 4 1.7 4.2 2.7L5.7 10.6L9.4 1.2H12.9Z" fill="#1A1F71" />
+                  </svg>
+                </span>
+                <!-- Mastercard SVG -->
+                <span class="inline-flex h-7 w-11 items-center justify-center rounded border border-[#e5e5e5] bg-white px-1.5">
+                  <svg viewBox="0 0 36 22" class="h-4.5 w-auto" xmlns="http://www.w3.org/2000/svg" aria-label="Mastercard">
+                    <circle cx="13" cy="11" r="8" fill="#EB001B" />
+                    <circle cx="23" cy="11" r="8" fill="#F79E1B" />
+                    <path d="M18 4.7A8 8 0 0 1 21 11a8 8 0 0 1-3 6.3A8 8 0 0 1 15 11a8 8 0 0 1 3-6.3Z" fill="#FF5F00" />
+                  </svg>
+                </span>
+                <!-- Amex SVG -->
+                <span class="inline-flex h-7 w-11 items-center justify-center rounded border border-[#e5e5e5] bg-[#006FCF] px-1">
+                  <svg viewBox="0 0 40 14" class="h-3 w-auto" xmlns="http://www.w3.org/2000/svg" aria-label="American Express">
+                    <text x="20" y="10.5" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="800" letter-spacing="0.5">AMEX</text>
+                  </svg>
+                </span>
               </div>
             </button>
 
@@ -241,16 +264,17 @@ async function submitCheckout() {
               @click="provider = 'adyen'"
             >
               <div class="flex items-center justify-between w-full">
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-3">
                   <span
-                    class="flex size-5 items-center justify-center rounded-full border-2"
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full border-2"
                     :class="provider === 'adyen' ? 'border-neutral-950' : 'border-[#d0d1d2]'"
                   >
                     <span v-if="provider === 'adyen'" class="size-2.5 rounded-full bg-neutral-950" />
                   </span>
-                  <span class="inline-flex items-center rounded-md bg-[#0ABF53] px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">
-                    adyen
-                  </span>
+                  <!-- Adyen Wordmark SVG -->
+                  <svg class="h-5 w-auto" viewBox="0 0 92 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Adyen">
+                    <text x="0" y="19" fill="#0ABF53" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.8">adyen</text>
+                  </svg>
                 </div>
                 <span
                   v-if="provider === 'adyen'"
@@ -261,14 +285,36 @@ async function submitCheckout() {
               </div>
 
               <div>
-                <p class="font-medium text-neutral-950">Pay with Adyen</p>
-                <p class="text-xs text-[#5c5e62] mt-1">Global cards, Apple Pay, and local payment methods.</p>
+                <p class="font-medium text-neutral-950">Global &amp; local payments</p>
+                <p class="text-xs text-[#5c5e62] mt-1">Cards, Apple Pay, Google Pay, and regional methods.</p>
               </div>
 
-              <div class="flex flex-wrap gap-1.5">
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Card</span>
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Apple Pay</span>
-                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Local Pay</span>
+              <div class="flex items-center gap-2">
+                <!-- Apple Pay SVG -->
+                <span class="inline-flex h-7 items-center gap-0.5 rounded border border-[#e5e5e5] bg-black px-2 text-white">
+                  <svg viewBox="0 0 14 17" class="h-3.5 w-auto" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M11.6 9.1c0-1.9 1.5-2.8 1.6-2.9-.9-1.3-2.2-1.5-2.7-1.5-1.1-.1-2.2.7-2.8.7-.6 0-1.5-.7-2.4-.6-1.2 0-2.4.7-3 1.8-1.3 2.2-.3 5.5.9 7.3.6.9 1.3 1.9 2.3 1.8.9 0 1.3-.6 2.4-.6 1.1 0 1.4.6 2.4.6 1 0 1.6-.9 2.2-1.8.7-1 1-2 1-2.1-.1 0-1.9-.7-1.9-2.7ZM9.7 3.2c.5-.6.9-1.5.8-2.3-.8 0-1.7.5-2.2 1.1-.5.5-.9 1.4-.8 2.2.8.1 1.7-.4 2.2-1Z" />
+                  </svg>
+                  <span class="text-[11px] font-semibold tracking-tight">Pay</span>
+                </span>
+                <!-- Google Pay SVG -->
+                <span class="inline-flex h-7 items-center gap-0.5 rounded border border-[#e5e5e5] bg-white px-2">
+                  <svg viewBox="0 0 16 16" class="h-3.5 w-auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M15.5 8.2c0-.5 0-1-.1-1.5H8v2.9h4.2c-.2 1-.7 1.8-1.5 2.4v2h2.5c1.4-1.3 2.3-3.3 2.3-5.8Z" fill="#4285F4" />
+                    <path d="M8 16c2.1 0 3.9-.7 5.2-1.9l-2.5-2c-.7.5-1.6.8-2.7.8-2.1 0-3.8-1.4-4.5-3.3H1v2c1.3 2.6 4 4.4 7 4.4Z" fill="#34A853" />
+                    <path d="M3.5 9.6c-.2-.5-.3-1-.3-1.6s.1-1.1.3-1.6v-2H1C.4 5.5 0 6.7 0 8s.4 2.5 1 3.6l2.5-2Z" fill="#FBBC05" />
+                    <path d="M8 3.2c1.1 0 2.2.4 3 1.2l2.2-2.2C11.9.8 10.1 0 8 0 5 0 2.3 1.8 1 4.4l2.5 2C4.2 4.6 5.9 3.2 8 3.2Z" fill="#EA4335" />
+                  </svg>
+                  <span class="text-[11px] font-semibold text-[#3c4043]">Pay</span>
+                </span>
+                <!-- Mastercard SVG -->
+                <span class="inline-flex h-7 w-11 items-center justify-center rounded border border-[#e5e5e5] bg-white px-1.5">
+                  <svg viewBox="0 0 36 22" class="h-4.5 w-auto" xmlns="http://www.w3.org/2000/svg" aria-label="Mastercard">
+                    <circle cx="13" cy="11" r="8" fill="#EB001B" />
+                    <circle cx="23" cy="11" r="8" fill="#F79E1B" />
+                    <path d="M18 4.7A8 8 0 0 1 21 11a8 8 0 0 1-3 6.3A8 8 0 0 1 15 11a8 8 0 0 1 3-6.3Z" fill="#FF5F00" />
+                  </svg>
+                </span>
               </div>
             </button>
           </div>
