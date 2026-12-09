@@ -16,6 +16,19 @@ export function useAuth() {
     }
   }
 
+  async function mergeGuestCartIfPresent() {
+    if (!cartSession.value) return;
+    try {
+      await request('/api/v1/cart/merge', {
+        method: 'POST',
+        body: { session_token: cartSession.value },
+      });
+      cartSession.value = null;
+    } catch {
+      // Ignore if guest cart is empty
+    }
+  }
+
   async function login(email: string, password: string) {
     const res = await request<{
       access_token: string;
@@ -28,17 +41,7 @@ export function useAuth() {
     accessToken.value = res.access_token;
     refreshToken.value = res.refresh_token;
     user.value = res.user;
-
-    if (cartSession.value) {
-      try {
-        await request('/api/v1/cart/merge', {
-          method: 'POST',
-          body: { session_token: cartSession.value },
-        });
-      } catch {
-        // Ignore if guest cart is empty
-      }
-    }
+    await mergeGuestCartIfPresent();
     return res.user;
   }
 
@@ -54,6 +57,7 @@ export function useAuth() {
     accessToken.value = res.access_token;
     refreshToken.value = res.refresh_token;
     user.value = res.user;
+    await mergeGuestCartIfPresent();
     return res.user;
   }
 

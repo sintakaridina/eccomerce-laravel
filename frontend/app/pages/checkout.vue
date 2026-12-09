@@ -3,7 +3,7 @@ import type { Address, CheckoutResponse } from '~/types/shop';
 
 const { user, fetchMe } = useAuth();
 const { cart, fetchCart } = useCart();
-const { request } = useShopApi();
+const { request, cartSession } = useShopApi();
 
 const provider = ref<'stripe' | 'adyen'>('stripe');
 const addresses = ref<Address[]>([]);
@@ -23,6 +23,17 @@ const errorMsg = ref('');
 
 onMounted(async () => {
   await fetchMe();
+  if (user.value && cartSession.value) {
+    try {
+      await request('/api/v1/cart/merge', {
+        method: 'POST',
+        body: { session_token: cartSession.value },
+      });
+      cartSession.value = null;
+    } catch {
+      // Ignore if guest cart is already merged/empty
+    }
+  }
   await fetchCart();
   if (user.value) {
     const res = await request<{ data: Address[] }>('/api/v1/me/addresses');
@@ -68,7 +79,8 @@ async function submitCheckout() {
     });
     await fetchCart();
   } catch (e: unknown) {
-    errorMsg.value = e instanceof Error ? e.message : 'Checkout failed.';
+    const fetchErr = e as { data?: { detail?: string; title?: string }; message?: string };
+    errorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || fetchErr?.message || 'Checkout failed.';
   } finally {
     submitting.value = false;
   }
@@ -170,25 +182,94 @@ async function submitCheckout() {
 
         <!-- 2. Payment Method -->
         <section class="rounded-lg border border-[#ededed] bg-white p-6 sm:p-8 space-y-5">
-          <h2 class="text-xl font-medium text-neutral-950">2. Payment method</h2>
-          <div class="grid grid-cols-2 gap-4">
+          <div>
+            <h2 class="text-xl font-medium text-neutral-950">2. Payment method</h2>
+            <p class="mt-1 text-sm text-[#5c5e62]">Choose your preferred payment gateway to complete this order.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button
               type="button"
-              class="rounded-lg border p-5 text-left transition"
-              :class="provider === 'stripe' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
+              class="relative flex flex-col justify-between gap-4 rounded-xl border-2 p-5 text-left transition"
+              :class="
+                provider === 'stripe'
+                  ? 'border-neutral-950 bg-[#f8f8f8] shadow-xs'
+                  : 'border-[#ededed] bg-white hover:border-[#d0d1d2]'
+              "
               @click="provider = 'stripe'"
             >
-              <p class="font-medium text-neutral-950">Stripe</p>
-              <p class="text-xs text-[#5c5e62] mt-1">Credit or debit card via Stripe</p>
+              <div class="flex items-center justify-between w-full">
+                <div class="flex items-center gap-2.5">
+                  <span
+                    class="flex size-5 items-center justify-center rounded-full border-2"
+                    :class="provider === 'stripe' ? 'border-neutral-950' : 'border-[#d0d1d2]'"
+                  >
+                    <span v-if="provider === 'stripe'" class="size-2.5 rounded-full bg-neutral-950" />
+                  </span>
+                  <span class="inline-flex items-center rounded-md bg-[#635BFF] px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">
+                    stripe
+                  </span>
+                </div>
+                <span
+                  v-if="provider === 'stripe'"
+                  class="rounded-full bg-neutral-950 px-2.5 py-0.5 text-[11px] font-medium text-white"
+                >
+                  Selected
+                </span>
+              </div>
+
+              <div>
+                <p class="font-medium text-neutral-950">Pay with Stripe</p>
+                <p class="text-xs text-[#5c5e62] mt-1">Fast &amp; secure credit or debit card checkout.</p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Visa</span>
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Mastercard</span>
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Amex</span>
+              </div>
             </button>
+
             <button
               type="button"
-              class="rounded-lg border p-5 text-left transition"
-              :class="provider === 'adyen' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
+              class="relative flex flex-col justify-between gap-4 rounded-xl border-2 p-5 text-left transition"
+              :class="
+                provider === 'adyen'
+                  ? 'border-neutral-950 bg-[#f8f8f8] shadow-xs'
+                  : 'border-[#ededed] bg-white hover:border-[#d0d1d2]'
+              "
               @click="provider = 'adyen'"
             >
-              <p class="font-medium text-neutral-950">Adyen</p>
-              <p class="text-xs text-[#5c5e62] mt-1">Card or local payment via Adyen</p>
+              <div class="flex items-center justify-between w-full">
+                <div class="flex items-center gap-2.5">
+                  <span
+                    class="flex size-5 items-center justify-center rounded-full border-2"
+                    :class="provider === 'adyen' ? 'border-neutral-950' : 'border-[#d0d1d2]'"
+                  >
+                    <span v-if="provider === 'adyen'" class="size-2.5 rounded-full bg-neutral-950" />
+                  </span>
+                  <span class="inline-flex items-center rounded-md bg-[#0ABF53] px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">
+                    adyen
+                  </span>
+                </div>
+                <span
+                  v-if="provider === 'adyen'"
+                  class="rounded-full bg-neutral-950 px-2.5 py-0.5 text-[11px] font-medium text-white"
+                >
+                  Selected
+                </span>
+              </div>
+
+              <div>
+                <p class="font-medium text-neutral-950">Pay with Adyen</p>
+                <p class="text-xs text-[#5c5e62] mt-1">Global cards, Apple Pay, and local payment methods.</p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Card</span>
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Apple Pay</span>
+                <span class="rounded bg-white border border-[#ededed] px-2 py-0.5 text-[11px] font-medium text-[#393c41]">Local Pay</span>
+              </div>
             </button>
           </div>
         </section>
