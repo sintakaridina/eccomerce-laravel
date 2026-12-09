@@ -78,7 +78,7 @@ async function submitCheckout() {
 <template>
   <div class="max-w-[90rem] mx-auto px-6 pb-24">
     <div class="pt-12 pb-8 text-center">
-      <p class="text-[13px] text-[#5c5e62] mb-2">Secure Sandbox Checkout</p>
+      <p class="text-[13px] text-[#5c5e62] mb-2">Secure Checkout</p>
       <h1 class="text-[40px]/[1.1] font-medium text-neutral-950">Checkout</h1>
     </div>
 
@@ -118,7 +118,7 @@ async function submitCheckout() {
       </dl>
       <div class="space-y-3">
         <UButton :to="checkoutResult.payment.sandbox_url" target="_blank" external block size="xl" class="bg-neutral-950 text-white hover:bg-neutral-800">
-          Open Payment Sandbox Simulator (Approve / Decline)
+          Complete payment
         </UButton>
         <UButton to="/account" variant="soft" color="neutral" block size="xl">
           View order history
@@ -168,9 +168,9 @@ async function submitCheckout() {
           </form>
         </section>
 
-        <!-- 2. Payment Provider -->
+        <!-- 2. Payment Method -->
         <section class="rounded-lg border border-[#ededed] bg-white p-6 sm:p-8 space-y-5">
-          <h2 class="text-xl font-medium text-neutral-950">2. Payment sandbox</h2>
+          <h2 class="text-xl font-medium text-neutral-950">2. Payment method</h2>
           <div class="grid grid-cols-2 gap-4">
             <button
               type="button"
@@ -178,8 +178,8 @@ async function submitCheckout() {
               :class="provider === 'stripe' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
               @click="provider = 'stripe'"
             >
-              <p class="font-medium text-neutral-950">Stripe Sandbox</p>
-              <p class="text-xs text-[#5c5e62] mt-1">PaymentIntents API + HMAC webhook</p>
+              <p class="font-medium text-neutral-950">Stripe</p>
+              <p class="text-xs text-[#5c5e62] mt-1">Credit or debit card via Stripe</p>
             </button>
             <button
               type="button"
@@ -187,8 +187,8 @@ async function submitCheckout() {
               :class="provider === 'adyen' ? 'border-neutral-950 bg-[#f4f4f4]' : 'border-[#ededed] hover:border-[#d0d1d2]'"
               @click="provider = 'adyen'"
             >
-              <p class="font-medium text-neutral-950">Adyen Sandbox</p>
-              <p class="text-xs text-[#5c5e62] mt-1">Payments v71 API + HMAC notification</p>
+              <p class="font-medium text-neutral-950">Adyen</p>
+              <p class="text-xs text-[#5c5e62] mt-1">Card or local payment via Adyen</p>
             </button>
           </div>
         </section>

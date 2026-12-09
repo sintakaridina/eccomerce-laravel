@@ -110,7 +110,7 @@ function submitSearch() {
               <span class="font-heading text-xl font-bold text-white">Shop</span>
             </div>
             <p class="max-w-sm text-sm leading-relaxed text-neutral-400">
-              High-traffic e-commerce storefront crafted with Nuxt UI Shop, polyglot PostgreSQL + MySQL persistence, Redis caching, MinIO S3, and Stripe &amp; Adyen sandboxes.
+              Modern everyday essentials crafted for comfort, durability, and timeless style.
             </p>
           </div>
 
@@ -133,10 +133,10 @@ function submitSearch() {
           </div>
 
           <div class="lg:col-span-2 space-y-3">
-            <h3 class="text-sm font-medium text-white">Platform</h3>
+            <h3 class="text-sm font-medium text-white">Support</h3>
             <ul class="space-y-2.5 text-sm">
-              <li><a href="http://localhost:4001" target="_blank" class="hover:text-white transition-colors">Payment Sandbox</a></li>
-              <li><a href="http://localhost:9001" target="_blank" class="hover:text-white transition-colors">MinIO S3 Console</a></li>
+              <li><NuxtLink to="/collections/featured" class="hover:text-white transition-colors">Featured</NuxtLink></li>
+              <li><NuxtLink to="/collections/accessories" class="hover:text-white transition-colors">Accessories</NuxtLink></li>
             </ul>
           </div>
         </div>
