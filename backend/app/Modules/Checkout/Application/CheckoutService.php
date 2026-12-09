@@ -59,7 +59,7 @@ final class CheckoutService
         }
 
         $orderItems = [];
-        $subtotal = new Money(0, (string) $cart->currency);
+        $subtotal = null;
         foreach ($cartItems as $ci) {
             $meta = DB::connection('pgsql')->selectOne(
                 'SELECT v.id, v.sku, v.name AS variant_name, v.price_cents, p.id AS product_id, p.name AS product_name, p.currency
@@ -71,7 +71,7 @@ final class CheckoutService
             }
             $unit = new Money((int) $meta->price_cents, (string) $meta->currency);
             $line = $unit->multiply((int) $ci->quantity);
-            $subtotal = $subtotal->add($line);
+            $subtotal = $subtotal === null ? $line : $subtotal->add($line);
             $orderItems[] = [
                 'product_id' => (string) $meta->product_id,
                 'variant_id' => (string) $meta->id,
