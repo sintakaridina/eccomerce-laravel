@@ -30,7 +30,11 @@ export function useShopApi() {
       headers['X-Cart-Session'] = cartSession.value;
     }
 
-    return await $fetch<T>(`${config.public.apiBaseUrl}${path}`, {
+    const baseUrl = import.meta.server && config.apiInternalUrl
+      ? String(config.apiInternalUrl)
+      : String(config.public.apiBaseUrl);
+
+    return await $fetch<T>(`${baseUrl}${path}`, {
       method: options.method || 'GET',
       body: options.body,
       query: options.query,

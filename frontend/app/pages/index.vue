@@ -1,75 +1,103 @@
 <script setup lang="ts">
+import type { HeroSlide } from '~/components/HomeHero.vue';
 import type { Category, ProductSummary } from '~/types/shop';
 
 const { request } = useShopApi();
 
-const { data: categoriesRes } = await useAsyncData('categories', () =>
+const { data: categoriesRes } = await useAsyncData('home-categories', () =>
   request<{ data: Category[] }>('/api/v1/categories'),
 );
-const { data: productsRes } = await useAsyncData('featured-products', () =>
-  request<{ data: ProductSummary[] }>('/api/v1/products', { query: { per_page: 12, sort: 'newest' } }),
+const { data: productsRes } = await useAsyncData('home-bestsellers', () =>
+  request<{ data: ProductSummary[] }>('/api/v1/products', { query: { per_page: 4, sort: 'rating' } }),
 );
+
+const collections = computed(() =>
+  (categoriesRes.value?.data ?? []).filter((c) => Boolean(c.image_url)),
+);
+
+const slides = computed<HeroSlide[]>(() => {
+  const heroCols = collections.value.slice(0, 4);
+  const [intro, ...featured] = heroCols;
+  const list: HeroSlide[] = [
+    {
+      title: 'Nuxt Shop',
+      text: 'A modern, high-traffic e-commerce storefront built with Nuxt UI.',
+      imageUrl: intro?.image_url,
+      primary: { label: 'Shop all products', to: '/collections/all' },
+      secondary: intro ? { label: `Explore ${intro.name}`, to: `/collections/${intro.slug}` } : undefined,
+    },
+  ];
+  for (const col of featured) {
+    list.push({
+      title: col.name,
+      text: col.description,
+      imageUrl: col.image_url,
+      primary: { label: `Shop ${col.name}`, to: `/collections/${col.slug}` },
+      secondary: { label: 'View all products', to: '/collections/all' },
+    });
+  }
+  return list;
+});
+
+const pairOne = computed(() => collections.value.slice(4, 6));
+const pairTwo = computed(() => collections.value.slice(6, 8));
 </script>
 
 <template>
-  <div class="space-y-12">
-    <section class="rounded-2xl bg-gradient-to-r from-neutral-900 to-neutral-800 text-white p-8 md:p-14 flex flex-col md:flex-row items-center justify-between gap-8">
-      <div class="max-w-xl space-y-4">
-        <UBadge color="primary" variant="solid">High-Traffic E-Commerce</UBadge>
-        <h1 class="text-3xl md:text-5xl font-bold tracking-tight">Discover Modern Essentials</h1>
-        <p class="text-neutral-300">
-          Built on Nuxt UI Shop with full-text PostgreSQL search, Redis high-traffic caching, and Stripe &amp; Adyen sandbox checkout.
+  <div>
+    <h1 class="sr-only">Nuxt Shop</h1>
+
+    <HomeHero :slides="slides" />
+
+    <div v-if="pairOne.length" class="grid md:grid-cols-2">
+      <HomePanel
+        v-for="col in pairOne"
+        :key="col.id"
+        :title="col.name"
+        :text="col.description"
+        :image-url="col.image_url"
+        :to="`/collections/${col.slug}`"
+        :label="`Shop ${col.name}`"
+      />
+    </div>
+
+    <section v-if="productsRes?.data?.length" class="max-w-[90rem] mx-auto px-6 pt-24 pb-26">
+      <div class="mb-12 text-center">
+        <h2 class="text-4xl font-medium text-neutral-950">Bestsellers</h2>
+        <p class="mx-auto mt-2 max-w-lg text-[15px]/[1.6] text-[#5c5e62]">
+          Our most-loved essentials, crafted for everyday comfort and style.
         </p>
-        <div class="flex gap-3 pt-2">
-          <UButton to="/search" size="lg">Browse Catalog</UButton>
-          <UButton to="/account" size="lg" variant="outline" color="neutral">My Account</UButton>
-        </div>
       </div>
-    </section>
 
-    <section v-if="categoriesRes?.data?.length" class="space-y-4">
-      <h2 class="text-xl font-semibold">Shop by Category</h2>
-      <div class="flex flex-wrap gap-2">
-        <UButton
-          v-for="cat in categoriesRes.data"
-          :key="cat.id"
-          :to="`/search?category=${cat.slug}`"
-          variant="soft"
-          color="neutral"
-        >
-          {{ cat.name }}
-        </UButton>
-      </div>
-    </section>
-
-    <section class="space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xl font-semibold">Featured Products</h2>
-        <UButton to="/search" variant="link">View all</UButton>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <NuxtLink
-          v-for="product in productsRes?.data ?? []"
+      <div class="grid grid-cols-2 gap-6 lg:grid-cols-4">
+        <ProductCard
+          v-for="product in productsRes.data"
           :key="product.id"
-          :to="`/products/${product.slug}`"
-          class="group"
-        >
-          <UCard class="h-full transition hover:shadow-md">
-            <div class="aspect-square rounded-lg bg-neutral-100 dark:bg-neutral-800 mb-3 overflow-hidden flex items-center justify-center">
-              <img
-                v-if="product.primary_image"
-                :src="product.primary_image"
-                :alt="product.name"
-                class="w-full h-full object-cover group-hover:scale-105 transition"
-              />
-              <UIcon v-else name="i-lucide-package" class="w-12 h-12 text-neutral-400" />
-            </div>
-            <p class="text-xs text-neutral-500 uppercase">{{ product.brand }}</p>
-            <h3 class="font-semibold line-clamp-1 group-hover:text-primary">{{ product.name }}</h3>
-            <p class="font-bold mt-1">{{ formatMoney(product.base_price_cents, product.currency) }}</p>
-          </UCard>
-        </NuxtLink>
+          :product="product"
+          :quick-add="false"
+        />
+      </div>
+
+      <div class="mt-12 flex justify-center">
+        <UButton
+          size="xl"
+          label="Shop all products"
+          to="/collections/all"
+          class="w-full max-w-90 md:w-auto md:min-w-60 bg-neutral-950 text-white hover:bg-neutral-800"
+        />
       </div>
     </section>
+
+    <div v-if="pairTwo.length" class="grid md:grid-cols-2">
+      <HomePanel
+        v-for="col in pairTwo"
+        :key="col.id"
+        :title="col.name"
+        :text="col.description"
+        :image-url="col.image_url"
+        :to="`/collections/${col.slug}`"
+        :label="`Shop ${col.name}`"
+      />
+    </div>
   </div>
 </template>
