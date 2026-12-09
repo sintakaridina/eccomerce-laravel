@@ -34,4 +34,5 @@ docker compose exec -T -e RUN_INTEGRATION_TESTS=1 api vendor/bin/phpunit --tests
 - [OpenAPI 3.1 Contract](docs/openapi.yaml)
 - [Database ERD & Indexing Guide](docs/ERD.md)
 - [System Architecture & High-Traffic Caching](docs/ARCHITECTURE.md)
+- [Payment Test Cards & Promo Codes](docs/PAYMENT_TEST_CARDS.md)
 - [Architecture Decision Records (ADRs)](docs/ADR/)
