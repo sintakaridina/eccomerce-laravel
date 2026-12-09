@@ -10,7 +10,7 @@ interface CatalogRepositoryInterface
     public function listCategories(): array;
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}
      */
     public function listOrSearchProducts(array $filters, bool $isSearch): array;
@@ -22,7 +22,7 @@ interface CatalogRepositoryInterface
     public function findVariantWithProduct(string $variantId): ?array;
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return list<array{variant_id: string, sku: string, stock_available: int}>
      */
     public function createProduct(string $productId, array $input): array;

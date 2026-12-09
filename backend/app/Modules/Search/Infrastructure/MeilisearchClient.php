@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Search\Infrastructure;
 
 use App\Modules\Search\Domain\SearchEngineInterface;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 
 final class MeilisearchClient implements SearchEngineInterface
 {
     private const INDEX = 'products';
+
     private const SYNCED_CACHE_KEY = 'meili:products:synced';
 
     public function __construct(
@@ -24,7 +26,7 @@ final class MeilisearchClient implements SearchEngineInterface
     }
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
     public static function buildPayload(array $filters): array
@@ -73,11 +75,11 @@ final class MeilisearchClient implements SearchEngineInterface
     }
 
     /**
-     * @param callable(): list<array<string, mixed>> $loader
+     * @param  callable(): list<array<string, mixed>>  $loader
      */
     public function ensureSynced(callable $loader): void
     {
-        if (!$this->enabled()) {
+        if (! $this->enabled()) {
             return;
         }
         try {
@@ -110,7 +112,7 @@ final class MeilisearchClient implements SearchEngineInterface
     /** @param list<array<string, mixed>> $docs */
     public function upsertDocuments(array $docs): void
     {
-        if (!$this->enabled() || $docs === []) {
+        if (! $this->enabled() || $docs === []) {
             return;
         }
         $this->http()->post($this->url('/indexes/'.self::INDEX.'/documents?primaryKey=id'), $docs);
@@ -118,24 +120,24 @@ final class MeilisearchClient implements SearchEngineInterface
 
     public function deleteDocument(string $id): void
     {
-        if (!$this->enabled()) {
+        if (! $this->enabled()) {
             return;
         }
         $this->http()->delete($this->url('/indexes/'.self::INDEX.'/documents/'.$id));
     }
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}|null
      */
     public function search(array $filters): ?array
     {
-        if (!$this->enabled()) {
+        if (! $this->enabled()) {
             return null;
         }
         try {
             $resp = $this->http()->post($this->url('/indexes/'.self::INDEX.'/search'), self::buildPayload($filters));
-            if (!$resp->successful()) {
+            if (! $resp->successful()) {
                 return null;
             }
             /** @var array<string, mixed> $json */
@@ -164,7 +166,7 @@ final class MeilisearchClient implements SearchEngineInterface
         return rtrim($this->host, '/').$path;
     }
 
-    private function http(): \Illuminate\Http\Client\PendingRequest
+    private function http(): PendingRequest
     {
         $req = Http::timeout(3);
         if ($this->apiKey !== '') {

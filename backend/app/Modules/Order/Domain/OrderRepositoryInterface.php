@@ -13,8 +13,8 @@ interface OrderRepositoryInterface
      * Atomically locks inventory rows (variant_id ASC), reserves stock, creates order + items,
      * marks cart converted, and inserts an outbox event.
      *
-     * @param array<string, mixed> $orderData
-     * @param list<array<string, mixed>> $orderItems
+     * @param  array<string, mixed>  $orderData
+     * @param  list<array<string, mixed>>  $orderItems
      */
     public function reserveStockAndCreateOrder(array $orderData, array $orderItems, string $cartId): void;
 

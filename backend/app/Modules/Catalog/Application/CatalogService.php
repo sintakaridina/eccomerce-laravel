@@ -35,7 +35,7 @@ final class CatalogService
     }
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}
      */
     public function listOrSearchProducts(array $filters, bool $isSearch): array
@@ -83,7 +83,7 @@ final class CatalogService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function createProduct(array $input): array
@@ -101,12 +101,12 @@ final class CatalogService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function updateProduct(string $id, array $input): array
     {
-        if (!$this->catalogRepo->updateProduct($id, $input)) {
+        if (! $this->catalogRepo->updateProduct($id, $input)) {
             throw DomainException::notFound('Product not found.');
         }
 
@@ -117,7 +117,7 @@ final class CatalogService
 
     public function deleteProduct(string $id): void
     {
-        if (!$this->catalogRepo->softDeleteProduct($id)) {
+        if (! $this->catalogRepo->softDeleteProduct($id)) {
             throw DomainException::notFound('Product not found.');
         }
 

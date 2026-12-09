@@ -9,6 +9,7 @@ use App\Modules\Catalog\Application\CatalogService;
 use App\Modules\Checkout\Application\CheckoutService;
 use App\Modules\Customer\Application\CustomerService;
 use App\Shared\Domain\DomainException;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,12 +19,12 @@ final class EcommerceFlowIntegrationTest extends TestCase
     public function createApplication()
     {
         $app = require __DIR__.'/../../bootstrap/app.php';
-        $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $app->make(Kernel::class)->bootstrap();
 
         return $app;
     }
 
-    public function testFullCheckoutAndWebhookIdempotencyFlow(): void
+    public function test_full_checkout_and_webhook_idempotency_flow(): void
     {
         if (env('RUN_INTEGRATION_TESTS') !== '1') {
             $this->markTestSkipped('Set RUN_INTEGRATION_TESTS=1 against Docker stack to run integration tests.');

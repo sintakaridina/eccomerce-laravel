@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Redis;
 final class HighTrafficCache
 {
     private const VERSION_KEY = 'catalog:version';
+
     private const NULL_SENTINEL = '__NULL__';
 
     public function catalogVersion(): int
@@ -56,7 +57,8 @@ final class HighTrafficCache
 
     /**
      * @template T
-     * @param callable(): (?T) $loader
+     *
+     * @param  callable(): (?T)  $loader
      * @return ?T
      */
     public function remember(string $key, int $ttlSeconds, callable $loader): mixed
@@ -78,7 +80,7 @@ final class HighTrafficCache
         $lockKey = "lock:{$key}";
         $acquired = false;
         try {
-            $acquired = (bool) Redis::set($lockKey, '1', 'EX', 5, 'NX');
+            $acquired = (bool) Redis::command('set', [$lockKey, '1', 'EX', 5, 'NX']);
         } catch (\Throwable) {
             // Fall through
         }

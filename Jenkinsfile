@@ -22,7 +22,7 @@ pipeline {
         stage('Lint & Static Analysis') {
             steps {
                 sh "docker run --rm ecommerce-laravel-api:${IMAGE_TAG} vendor/bin/pint --test"
-                sh "docker run --rm ecommerce-laravel-api:${IMAGE_TAG} vendor/bin/phpstan analyse"
+                sh "docker run --rm ecommerce-laravel-api:${IMAGE_TAG} vendor/bin/phpstan analyse --memory-limit=512M --no-progress"
             }
         }
 
@@ -35,9 +35,8 @@ pipeline {
                 }
                 stage('Payment Mock Tests') {
                     steps {
-                        dir('services/payment-mock') {
-                            sh 'node --test tests/payment-mock.test.ts'
-                        }
+                        sh "docker build -t ecommerce-laravel-payment-mock:${IMAGE_TAG} ./services/payment-mock"
+                        sh "docker run --rm ecommerce-laravel-payment-mock:${IMAGE_TAG} node --test tests/payment-mock.test.ts"
                     }
                 }
             }

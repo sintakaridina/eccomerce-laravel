@@ -5,6 +5,7 @@ RUN addgroup -S app && adduser -S app -G app
 
 COPY package.json ./
 COPY src ./src
+COPY tests ./tests
 
 USER app
 EXPOSE 4001

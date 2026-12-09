@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class CheckoutServiceDipTest extends TestCase
 {
-    public function testCheckoutCalculatesTotalsReservesStockAndInitiatesPayment(): void
+    public function test_checkout_calculates_totals_reserves_stock_and_initiates_payment(): void
     {
         $carts = $this->createMock(CartRepositoryInterface::class);
         $catalog = $this->createMock(CatalogRepositoryInterface::class);
@@ -79,7 +79,7 @@ final class CheckoutServiceDipTest extends TestCase
         $this->assertSame('pi_mock_dip_1', $res['payment']['provider_payment_id']);
     }
 
-    public function testCheckoutReleasesStockIfGatewayFails(): void
+    public function test_checkout_releases_stock_if_gateway_fails(): void
     {
         $carts = $this->createMock(CartRepositoryInterface::class);
         $catalog = $this->createMock(CatalogRepositoryInterface::class);

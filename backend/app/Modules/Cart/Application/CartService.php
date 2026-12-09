@@ -52,7 +52,7 @@ final class CartService
         }
 
         $cart = $this->carts->resolveOrCreateActiveCart($userId, $sessionToken);
-        if (!$this->carts->updateItemQuantity($cart['id'], $itemId, $quantity)) {
+        if (! $this->carts->updateItemQuantity($cart['id'], $itemId, $quantity)) {
             throw DomainException::notFound('Cart item not found.');
         }
 
@@ -82,7 +82,7 @@ final class CartService
     }
 
     /**
-     * @param array{id: string, user_id: ?string, session_token: ?string, currency: string} $cart
+     * @param  array{id: string, user_id: ?string, session_token: ?string, currency: string}  $cart
      * @return array<string, mixed>
      */
     private function hydrateCart(array $cart): array

@@ -7,7 +7,7 @@ namespace App\Modules\Order\Domain;
 interface InventoryRepositoryInterface
 {
     /**
-     * @param list<string> $variantIds
+     * @param  list<string>  $variantIds
      * @return array<string, int>
      */
     public function getStockByVariantIds(array $variantIds): array;

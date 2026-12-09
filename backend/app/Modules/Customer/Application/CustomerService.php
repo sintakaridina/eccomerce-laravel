@@ -24,7 +24,7 @@ final class CustomerService
     public function register(string $email, string $password, string $fullName, ?string $phone, string $ua, string $ip): array
     {
         $email = strtolower(trim($email));
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || trim($fullName) === '') {
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || trim($fullName) === '') {
             throw DomainException::validation('Valid email, password (min 8 chars), and full_name are required.');
         }
         if ($this->customers->emailExists($email)) {
@@ -41,7 +41,7 @@ final class CustomerService
     public function login(string $email, string $password, string $ua, string $ip): array
     {
         $user = $this->customers->findByEmail(strtolower(trim($email)));
-        if ($user === null || empty($user['is_active']) || !Hash::check($password, (string) $user['password_hash'])) {
+        if ($user === null || empty($user['is_active']) || ! Hash::check($password, (string) $user['password_hash'])) {
             throw DomainException::unauthorized('Invalid credentials.');
         }
 
@@ -101,7 +101,7 @@ final class CustomerService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function createAddress(string $userId, array $input): array
@@ -126,7 +126,7 @@ final class CustomerService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function updateAddress(string $userId, string $addressId, array $input): array
@@ -155,7 +155,7 @@ final class CustomerService
 
     public function deleteAddress(string $userId, string $addressId): void
     {
-        if (!$this->customers->deleteAddress($userId, $addressId)) {
+        if (! $this->customers->deleteAddress($userId, $addressId)) {
             throw DomainException::notFound('Address not found.');
         }
     }

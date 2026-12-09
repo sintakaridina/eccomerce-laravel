@@ -32,13 +32,13 @@ interface CustomerRepositoryInterface
     public function findAddress(string $userId, string $addressId): ?array;
 
     /**
-     * @param array<string, mixed> $row
+     * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
     public function createAddress(array $row): array;
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array<string, mixed>|null
      */
     public function updateAddress(string $userId, string $addressId, array $data): ?array;

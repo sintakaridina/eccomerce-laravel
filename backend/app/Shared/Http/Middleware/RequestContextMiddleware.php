@@ -41,7 +41,7 @@ final class RequestContextMiddleware
     /**
      * Redacts sensitive keys from structured log contexts.
      *
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
     public static function redact(array $context): array

@@ -42,7 +42,7 @@ final class CheckoutService
         if (strlen($idempotencyKey) < 8) {
             throw DomainException::validation('Idempotency-Key header is required (min 8 chars).');
         }
-        if (!in_array($provider, ['stripe', 'adyen'], true)) {
+        if (! in_array($provider, ['stripe', 'adyen'], true)) {
             throw DomainException::validation("Unsupported payment provider '{$provider}'.");
         }
 
@@ -202,7 +202,7 @@ final class CheckoutService
 
     public function handleStripeWebhook(string $rawBody, string $signatureHeader): void
     {
-        if (!WebhookSignatureVerifier::verifyStripe($rawBody, $signatureHeader, $this->stripeWebhookSecret)) {
+        if (! WebhookSignatureVerifier::verifyStripe($rawBody, $signatureHeader, $this->stripeWebhookSecret)) {
             throw DomainException::unauthorized('Invalid Stripe webhook signature.');
         }
         $evt = json_decode($rawBody, true, 512, JSON_THROW_ON_ERROR);
@@ -247,7 +247,7 @@ final class CheckoutService
                 $sig,
                 $this->adyenHmacSecret,
             );
-            if (!$valid) {
+            if (! $valid) {
                 throw DomainException::unauthorized('Invalid Adyen HMAC signature.');
             }
 

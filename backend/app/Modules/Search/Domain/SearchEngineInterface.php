@@ -12,7 +12,7 @@ interface SearchEngineInterface
     public function ensureSynced(callable $loader): void;
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}|null
      */
     public function search(array $filters): ?array;

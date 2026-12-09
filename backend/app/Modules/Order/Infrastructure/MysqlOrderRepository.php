@@ -128,7 +128,7 @@ final class MysqlOrderRepository implements InventoryRepositoryInterface, OrderR
                 return;
             }
             $current = OrderStatus::from((string) $order->status);
-            if (!$current->canTransitionTo(OrderStatus::Paid)) {
+            if (! $current->canTransitionTo(OrderStatus::Paid)) {
                 throw DomainException::conflict('Invalid order state transition.');
             }
             $items = DB::connection('mysql')->select('SELECT variant_id, quantity FROM order_items WHERE order_id = ? ORDER BY variant_id ASC', [$orderId]);
@@ -151,7 +151,7 @@ final class MysqlOrderRepository implements InventoryRepositoryInterface, OrderR
                 return;
             }
             $current = OrderStatus::from((string) $order->status);
-            if (!$current->canTransitionTo(OrderStatus::Cancelled)) {
+            if (! $current->canTransitionTo(OrderStatus::Cancelled)) {
                 throw DomainException::conflict('Order cannot be cancelled in current state.');
             }
             $items = DB::connection('mysql')->select('SELECT variant_id, quantity FROM order_items WHERE order_id = ? ORDER BY variant_id ASC', [$orderId]);

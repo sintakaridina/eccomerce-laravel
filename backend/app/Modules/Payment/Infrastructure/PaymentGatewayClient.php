@@ -53,6 +53,7 @@ final class PaymentGatewayClient implements PaymentGatewayInterface
                 if ($response->serverError()) {
                     $this->cb->recordFailure();
                     $lastError = "Provider returned {$response->status()}";
+
                     continue;
                 }
                 if ($response->clientError()) {

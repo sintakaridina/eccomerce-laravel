@@ -9,6 +9,7 @@ use App\Shared\Domain\DomainException;
 final class CircuitBreaker
 {
     private int $failures = 0;
+
     private float $openUntil = 0.0;
 
     public function __construct(

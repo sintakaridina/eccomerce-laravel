@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 final class DomainAndResilienceTest extends TestCase
 {
-    public function testMoneyArithmeticAndValidation(): void
+    public function test_money_arithmetic_and_validation(): void
     {
         $a = new Money(1999, 'usd');
         $b = new Money(501, 'USD');
@@ -30,7 +30,7 @@ final class DomainAndResilienceTest extends TestCase
         $a->add(new Money(100, 'EUR'));
     }
 
-    public function testOrderStatusStateMachine(): void
+    public function test_order_status_state_machine(): void
     {
         $this->assertTrue(OrderStatus::PendingPayment->canTransitionTo(OrderStatus::Paid));
         $this->assertTrue(OrderStatus::PendingPayment->canTransitionTo(OrderStatus::Cancelled));
@@ -38,7 +38,7 @@ final class DomainAndResilienceTest extends TestCase
         $this->assertFalse(OrderStatus::Delivered->canTransitionTo(OrderStatus::Cancelled));
     }
 
-    public function testCircuitBreakerOpensAfterThreshold(): void
+    public function test_circuit_breaker_opens_after_threshold(): void
     {
         $cb = new CircuitBreaker(threshold: 2, resetSeconds: 10);
         $cb->assertAllowed();
@@ -50,7 +50,7 @@ final class DomainAndResilienceTest extends TestCase
         $cb->assertAllowed();
     }
 
-    public function testStripeAndAdyenWebhookSignatureVerification(): void
+    public function test_stripe_and_adyen_webhook_signature_verification(): void
     {
         $secret = 'whsec_laravel_unit';
         $payload = '{"id":"evt_1","type":"payment_intent.succeeded"}';
@@ -66,7 +66,7 @@ final class DomainAndResilienceTest extends TestCase
         $this->assertFalse(WebhookSignatureVerifier::verifyAdyen('psp123', '', 'Merchant', 'ord123', 4990, 'USD', 'AUTHORISATION', 'true', 'invalid', $secret));
     }
 
-    public function testLogRedactionAndJitterTtl(): void
+    public function test_log_redaction_and_jitter_ttl(): void
     {
         $redacted = RequestContextMiddleware::redact(['email' => 'a@b.com', 'password' => 'secret123', 'nested' => ['token' => 'abc']]);
         $this->assertSame('a@b.com', $redacted['email']);
@@ -78,7 +78,7 @@ final class DomainAndResilienceTest extends TestCase
         $this->assertLessThanOrEqual(115, $ttl);
     }
 
-    public function testMeilisearchPayloadBuilder(): void
+    public function test_meilisearch_payload_builder(): void
     {
         $payload = MeilisearchClient::buildPayload([
             'q' => 'hoodie',
