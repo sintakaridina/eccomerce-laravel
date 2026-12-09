@@ -30,6 +30,14 @@ docker compose up -d postgres mysql redis minio minio-init payment-mock api
 docker compose exec -T -e RUN_INTEGRATION_TESTS=1 api vendor/bin/phpunit --testsuite Integration
 ```
 
+## Running Local Jenkins CI/CD
+
+```bash
+docker compose -f docker-compose.jenkins.yml up --build -d
+```
+
+Open `http://localhost:8090` → **New Item** → **Pipeline** → **Pipeline script from SCM (Git)** → Repository URL `/workspace` (or your Git remote URL), Script Path `Jenkinsfile` → **Build Now**.
+
 ## Documentation
 - [OpenAPI 3.1 Contract](docs/openapi.yaml)
 - [Database ERD & Indexing Guide](docs/ERD.md)
