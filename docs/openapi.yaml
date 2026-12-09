@@ -1,0 +1,856 @@
+openapi: 3.1.0
+info:
+  title: High-Traffic E-Commerce Platform API
+  version: 1.0.0
+  description: >
+    Shared REST API contract implemented identically by both `ecommerce-laravel` (Laravel 12)
+    and `ecommerce-go` (Go 1.26). Uses integer minor units (`*_cents`) for money, UUID primary keys,
+    JWT + Refresh Token authentication, Redis-backed idempotency & rate limiting, and RFC 7807 Problem Details for errors.
+servers:
+  - url: http://localhost:8080
+    description: Local API Server
+tags:
+  - name: Health
+  - name: Auth
+  - name: Customer
+  - name: Catalog
+  - name: Search
+  - name: Admin
+  - name: Cart
+  - name: Checkout
+  - name: Orders
+  - name: Webhooks
+
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe (MySQL, PostgreSQL, Redis, MinIO)
+      responses:
+        '200':
+          description: All dependencies healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ready }
+                  checks:
+                    type: object
+                    additionalProperties: { type: string }
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new customer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, full_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                full_name: { type: string, minLength: 2, maxLength: 120 }
+                phone: { type: string }
+      responses:
+        '201':
+          description: Account registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '422':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate customer and issue JWT + refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue new access JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '204':
+          description: Logged out
+
+  /api/v1/me:
+    get:
+      tags: [Customer]
+      summary: Get current customer profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Customer profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    put:
+      tags: [Customer]
+      summary: Update current customer profile
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name: { type: string }
+                phone: { type: string }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /api/v1/me/addresses:
+    get:
+      tags: [Customer]
+      summary: List customer addresses
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Address list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Address' }
+    post:
+      tags: [Customer]
+      summary: Add customer address
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '201':
+          description: Address created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+
+  /api/v1/me/addresses/{id}:
+    put:
+      tags: [Customer]
+      summary: Update address
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '200':
+          description: Updated address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+    delete:
+      tags: [Customer]
+      summary: Delete address
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Deleted
+
+  /api/v1/categories:
+    get:
+      tags: [Catalog]
+      summary: Get active category tree (Redis cached)
+      responses:
+        '200':
+          description: Category tree
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+
+  /api/v1/products:
+    get:
+      tags: [Catalog]
+      summary: List products with filters, sorting, and pagination (Redis cached)
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: min_price
+          in: query
+          schema: { type: integer }
+        - name: max_price
+          in: query
+          schema: { type: integer }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, price_asc, price_desc, rating] }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Paginated product list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductListResponse' }
+
+  /api/v1/products/{slug}:
+    get:
+      tags: [Catalog]
+      summary: Get product detail by slug (singleflight + negative cached)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Product detail with variants, images, and real-time stock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDetail' }
+        '404':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/search:
+    get:
+      tags: [Search]
+      summary: Full-text & fuzzy product search powered by PostgreSQL tsvector + pg_trgm
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: min_price
+          in: query
+          schema: { type: integer }
+        - name: max_price
+          in: query
+          schema: { type: integer }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [relevance, newest, price_asc, price_desc] }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductListResponse' }
+
+  /api/v1/admin/products:
+    post:
+      tags: [Admin]
+      summary: Create product with variants & initial inventory (bumps catalog cache version)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProductInput' }
+      responses:
+        '201':
+          description: Product created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDetail' }
+
+  /api/v1/admin/products/{id}:
+    put:
+      tags: [Admin]
+      summary: Update product (bumps catalog cache version)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProductInput' }
+      responses:
+        '200':
+          description: Product updated
+    delete:
+      tags: [Admin]
+      summary: Soft-delete product (bumps catalog cache version)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Product deleted
+
+  /api/v1/admin/media/upload:
+    post:
+      tags: [Admin]
+      summary: Upload product image to S3 Mock (MinIO)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded asset metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  s3_key: { type: string }
+                  url: { type: string, format: uri }
+
+  /api/v1/cart:
+    get:
+      tags: [Cart]
+      summary: Get active cart (via Bearer JWT or X-Cart-Session header)
+      parameters:
+        - name: X-Cart-Session
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: Active cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /api/v1/cart/items:
+    post:
+      tags: [Cart]
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, variant_id, quantity]
+              properties:
+                product_id: { type: string, format: uuid }
+                variant_id: { type: string, format: uuid }
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /api/v1/cart/items/{id}:
+    patch:
+      tags: [Cart]
+      summary: Update cart item quantity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+    delete:
+      tags: [Cart]
+      summary: Remove item from cart
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /api/v1/cart/merge:
+    post:
+      tags: [Cart]
+      summary: Merge guest cart into authenticated user cart
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_token]
+              properties:
+                session_token: { type: string }
+      responses:
+        '200':
+          description: Merged cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /api/v1/checkout:
+    post:
+      tags: [Checkout]
+      summary: Atomically reserve stock, create order, and initiate Stripe or Adyen sandbox payment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, shipping_address_id]
+              properties:
+                provider: { type: string, enum: [stripe, adyen] }
+                shipping_address_id: { type: string, format: uuid }
+                billing_address_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Order created & payment initiated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutResponse' }
+        '409':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/orders:
+    get:
+      tags: [Orders]
+      summary: List customer orders
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Order list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+
+  /api/v1/orders/{orderNumber}:
+    get:
+      tags: [Orders]
+      summary: Get order details
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: orderNumber
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Order detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+
+  /api/v1/orders/{orderNumber}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel unpaid order and release reserved stock
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: orderNumber
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+
+  /api/v1/webhooks/stripe:
+    post:
+      tags: [Webhooks]
+      summary: Receive Stripe sandbox webhook (HMAC-SHA256 verified, idempotent)
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Webhook processed or deduplicated
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+  /api/v1/webhooks/adyen:
+    post:
+      tags: [Webhooks]
+      summary: Receive Adyen sandbox webhook (HMAC-SHA256 verified, idempotent)
+      responses:
+        '200':
+          description: Accepted (`[accepted]`)
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ProblemError:
+      description: RFC 7807 Problem Details error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        phone: { type: string, nullable: true }
+        role: { type: string, enum: [customer, admin] }
+        created_at: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, example: 900 }
+        user: { $ref: '#/components/schemas/User' }
+
+    AddressInput:
+      type: object
+      required: [label, recipient_name, line1, city, postal_code, country_code]
+      properties:
+        label: { type: string }
+        recipient_name: { type: string }
+        phone: { type: string }
+        line1: { type: string }
+        line2: { type: string }
+        city: { type: string }
+        state: { type: string }
+        postal_code: { type: string }
+        country_code: { type: string, minLength: 2, maxLength: 2 }
+        is_default_shipping: { type: boolean }
+        is_default_billing: { type: boolean }
+
+    Address:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+        - $ref: '#/components/schemas/AddressInput'
+
+    Category:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        image_url: { type: string, nullable: true }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+
+    ProductVariant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        options: { type: object, additionalProperties: { type: string } }
+        price_cents: { type: integer, format: int64 }
+        compare_at_price_cents: { type: integer, format: int64, nullable: true }
+        stock_available: { type: integer }
+        is_active: { type: boolean }
+
+    ProductImage:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string, format: uri }
+        alt_text: { type: string }
+        is_primary: { type: boolean }
+
+    ProductSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        brand: { type: string }
+        base_price_cents: { type: integer, format: int64 }
+        currency: { type: string }
+        rating_avg: { type: number }
+        rating_count: { type: integer }
+        primary_image: { type: string, nullable: true }
+
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProductSummary'
+        - type: object
+          properties:
+            description: { type: string }
+            attributes: { type: object }
+            variants:
+              type: array
+              items: { $ref: '#/components/schemas/ProductVariant' }
+            images:
+              type: array
+              items: { $ref: '#/components/schemas/ProductImage' }
+
+    CreateProductInput:
+      type: object
+      required: [category_id, name, slug, base_price_cents, currency]
+      properties:
+        category_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        brand: { type: string }
+        base_price_cents: { type: integer }
+        currency: { type: string }
+        attributes: { type: object }
+        variants:
+          type: array
+          items:
+            type: object
+            required: [sku, name, price_cents, stock_available]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              options: { type: object }
+              price_cents: { type: integer }
+              stock_available: { type: integer }
+
+    ProductListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ProductSummary' }
+        meta:
+          type: object
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+            total_pages: { type: integer }
+
+    Cart:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        session_token: { type: string, nullable: true }
+        currency: { type: string }
+        subtotal_cents: { type: integer, format: int64 }
+        item_count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              product_id: { type: string, format: uuid }
+              variant_id: { type: string, format: uuid }
+              product_name: { type: string }
+              variant_name: { type: string }
+              sku: { type: string }
+              image_url: { type: string, nullable: true }
+              quantity: { type: integer }
+              unit_price_cents: { type: integer, format: int64 }
+              line_total_cents: { type: integer, format: int64 }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        order_number: { type: string }
+        status: { type: string, enum: [pending_payment, paid, processing, shipped, delivered, cancelled, refunded] }
+        currency: { type: string }
+        subtotal_cents: { type: integer, format: int64 }
+        tax_cents: { type: integer, format: int64 }
+        shipping_cents: { type: integer, format: int64 }
+        total_cents: { type: integer, format: int64 }
+        shipping_address_snapshot: { type: object }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: { type: string }
+              product_name: { type: string }
+              variant_name: { type: string }
+              quantity: { type: integer }
+              unit_price_cents: { type: integer, format: int64 }
+              total_price_cents: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+
+    CheckoutResponse:
+      type: object
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+        payment:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            provider: { type: string, enum: [stripe, adyen] }
+            provider_payment_id: { type: string }
+            status: { type: string }
+            client_secret: { type: string, nullable: true }
+            sandbox_url: { type: string, format: uri }

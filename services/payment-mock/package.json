@@ -1,0 +1,13 @@
+{
+  "name": "ecommerce-payment-mock",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test tests/payment-mock.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

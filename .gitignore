@@ -1,0 +1,11 @@
+.env
+backend/vendor/
+backend/storage/logs/*.log
+backend/bootstrap/cache/*.php
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+*.log
+.DS_Store
