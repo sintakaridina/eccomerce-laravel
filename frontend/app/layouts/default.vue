@@ -9,6 +9,39 @@ const searchOpen = ref(false);
 const searchQuery = ref('');
 const router = useRouter();
 
+// Promo / Discount code state in Cart Drawer
+const promoInput = ref('');
+const appliedPromo = ref<{ code: string; percentOff: number; label: string } | null>(null);
+const promoError = ref('');
+
+const PROMO_CODES: Record<string, { percentOff: number; label: string }> = {
+  WELCOME10: { percentOff: 10, label: '10% off' },
+  SAVE20: { percentOff: 20, label: '20% off' },
+  NUXT15: { percentOff: 15, label: '15% off' },
+};
+
+function applyPromoCode() {
+  promoError.value = '';
+  const code = promoInput.value.trim().toUpperCase();
+  if (!code) return;
+  const match = PROMO_CODES[code];
+  if (!match) {
+    promoError.value = `Promo code "${code}" is not valid. Try WELCOME10 or SAVE20.`;
+    return;
+  }
+  appliedPromo.value = { code, ...match };
+  promoInput.value = '';
+}
+
+const discountCents = computed(() => {
+  if (!appliedPromo.value || !cart.value) return 0;
+  return Math.round((cart.value.subtotal_cents * appliedPromo.value.percentOff) / 100);
+});
+
+const cartTotalCents = computed(() =>
+  Math.max(0, (cart.value?.subtotal_cents ?? 0) - discountCents.value),
+);
+
 const { data: navCategories } = await useAsyncData('nav-categories', () =>
   request<{ data: Category[] }>('/api/v1/categories'),
 );
@@ -158,33 +191,138 @@ function submitSearch() {
       </template>
     </UModal>
 
-    <!-- Slideover Cart Drawer -->
-    <USlideover v-model:open="isCartOpen" title="Cart" :ui="{ content: 'bg-white text-neutral-950', header: 'border-b border-[#ededed]', footer: 'border-t border-[#ededed] bg-white' }">
+    <!-- Slideover Cart Drawer matching nuxt-ui-templates/shop (image thumbnail + pill stepper + promo code) -->
+    <USlideover
+      v-model:open="isCartOpen"
+      title="Cart"
+      :ui="{
+        content: 'bg-white text-neutral-950 max-w-md',
+        header: 'border-b border-[#ededed] px-6 py-4',
+        body: 'px-6 py-0',
+        footer: 'border-t border-[#ededed] bg-white px-6 py-5',
+      }"
+    >
       <template #body>
-        <div v-if="!cart || cart.items.length === 0" class="py-16 text-center text-[#5c5e62]">
-          Your cart is empty.
+        <div v-if="!cart || cart.items.length === 0" class="py-20 text-center space-y-4">
+          <UIcon name="i-lucide-shopping-bag" class="size-10 mx-auto text-neutral-400" />
+          <p class="text-[15px] text-[#5c5e62]">Your cart is empty.</p>
+          <UButton to="/collections/all" size="xl" class="bg-neutral-950 text-white" @click="isCartOpen = false">
+            Continue shopping
+          </UButton>
         </div>
-        <div v-else class="divide-y divide-[#ededed]">
-          <div v-for="item in cart.items" :key="item.id" class="py-4 flex items-center justify-between gap-4">
-            <div class="min-w-0">
-              <p class="font-medium text-neutral-950 truncate">{{ item.product_name }}</p>
-              <p class="text-xs text-[#5c5e62]">{{ item.variant_name }} · {{ formatMoney(item.unit_price_cents, cart.currency) }}</p>
+
+        <ul v-else class="divide-y divide-[#ededed]">
+          <li
+            v-for="item in cart.items"
+            :key="item.id"
+            class="grid grid-cols-[96px_minmax(0,1fr)] gap-4 py-5"
+          >
+            <div class="aspect-square overflow-hidden rounded-lg bg-[#f4f4f4]">
+              <img
+                v-if="item.image_url"
+                :src="item.image_url"
+                :alt="item.product_name"
+                class="size-full object-cover"
+              />
+              <div v-else class="flex size-full items-center justify-center text-neutral-400">
+                <UIcon name="i-lucide-package" class="size-7" />
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <UButton size="xs" variant="outline" color="neutral" class="text-neutral-950 border-[#d0d1d2]" @click="item.quantity > 1 ? updateQuantity(item.id, item.quantity - 1) : removeItem(item.id)">-</UButton>
-              <span class="w-6 text-center text-sm font-medium text-neutral-950">{{ item.quantity }}</span>
-              <UButton size="xs" variant="outline" color="neutral" class="text-neutral-950 border-[#d0d1d2]" @click="updateQuantity(item.id, item.quantity + 1)">+</UButton>
-              <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-trash-2" class="text-neutral-600 hover:text-red-600" @click="removeItem(item.id)" />
+
+            <div class="flex min-h-24 flex-col justify-between gap-3">
+              <div class="flex justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-[15px] font-medium text-neutral-950 truncate">{{ item.product_name }}</p>
+                  <p class="mt-0.5 text-[13px] text-[#5c5e62]">{{ item.variant_name }}</p>
+                </div>
+                <span class="text-[15px] font-medium tabular-nums whitespace-nowrap text-neutral-950">
+                  {{ formatMoney(item.line_total_cents, cart.currency) }}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between gap-3">
+                <div class="inline-flex h-10 items-center rounded-full bg-[#f4f4f4] p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    class="flex size-9 items-center justify-center rounded-full text-neutral-950 hover:bg-white transition"
+                    @click="item.quantity > 1 ? updateQuantity(item.id, item.quantity - 1) : removeItem(item.id)"
+                  >
+                    <UIcon name="i-lucide-minus" class="size-3.5" />
+                  </button>
+                  <span class="w-7 text-center text-sm font-medium tabular-nums text-neutral-950">
+                    {{ item.quantity }}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    class="flex size-9 items-center justify-center rounded-full text-neutral-950 hover:bg-white transition"
+                    @click="updateQuantity(item.id, item.quantity + 1)"
+                  >
+                    <UIcon name="i-lucide-plus" class="size-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Remove item"
+                  class="flex size-9 items-center justify-center rounded-full bg-[#f4f4f4] text-[#5c5e62] hover:text-neutral-950 hover:bg-[#eeeeee] transition"
+                  @click="removeItem(item.id)"
+                >
+                  <UIcon name="i-lucide-trash-2" class="size-4" />
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
+          </li>
+        </ul>
       </template>
+
       <template #footer>
-        <div class="w-full space-y-3">
-          <div class="flex justify-between text-base font-medium text-neutral-950">
-            <span>Subtotal</span>
-            <span>{{ formatMoney(cart?.subtotal_cents ?? 0, cart?.currency) }}</span>
+        <div class="w-full space-y-4">
+          <!-- Promo / Discount Code (matching cart/Discounts.vue) -->
+          <div v-if="cart?.items?.length" class="space-y-2">
+            <div v-if="appliedPromo" class="flex items-center gap-2">
+              <span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-green-50 px-2.5 text-[13px] font-semibold text-green-700">
+                <UIcon name="i-lucide-tag" class="size-3.5" />
+                {{ appliedPromo.code }} ({{ appliedPromo.label }})
+                <button type="button" class="ms-1 hover:text-green-900" @click="appliedPromo = null">
+                  <UIcon name="i-lucide-x" class="size-3.5" />
+                </button>
+              </span>
+            </div>
+
+            <form class="flex gap-2" @submit.prevent="applyPromoCode">
+              <UInput
+                v-model="promoInput"
+                placeholder="Discount code (e.g. WELCOME10)"
+                class="flex-1"
+              />
+              <UButton
+                type="submit"
+                color="neutral"
+                variant="soft"
+                label="Apply"
+                class="h-11 px-5 bg-[#f4f4f4] text-neutral-950 hover:bg-[#eeeeee]"
+              />
+            </form>
+            <p v-if="promoError" class="text-xs text-red-600">{{ promoError }}</p>
           </div>
+
+          <div class="space-y-1.5 pt-1 text-sm">
+            <div class="flex justify-between text-[#5c5e62]">
+              <span>Subtotal</span>
+              <span class="tabular-nums">{{ formatMoney(cart?.subtotal_cents ?? 0, cart?.currency) }}</span>
+            </div>
+            <div v-if="discountCents > 0" class="flex justify-between text-green-700">
+              <span>Discount ({{ appliedPromo?.code }})</span>
+              <span class="tabular-nums">-{{ formatMoney(discountCents, cart?.currency) }}</span>
+            </div>
+            <div class="flex justify-between pt-1 text-base font-medium text-neutral-950">
+              <span>Estimated total</span>
+              <span class="tabular-nums">{{ formatMoney(cartTotalCents, cart?.currency) }}</span>
+            </div>
+          </div>
+
           <UButton
             to="/checkout"
             block

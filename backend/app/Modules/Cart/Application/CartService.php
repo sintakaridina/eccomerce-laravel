@@ -131,7 +131,8 @@ final class CartService
 
         foreach ($rows as $row) {
             $meta = DB::connection('pgsql')->selectOne(
-                'SELECT v.sku, v.name AS variant_name, v.price_cents, p.name AS product_name
+                'SELECT v.sku, v.name AS variant_name, v.price_cents, p.name AS product_name,
+                        (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS image_url
                  FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?',
                 [$row->variant_id]
             );
@@ -147,6 +148,7 @@ final class CartService
                 'product_name' => (string) ($meta->product_name ?? 'Product'),
                 'variant_name' => (string) ($meta->variant_name ?? ''),
                 'sku' => (string) ($meta->sku ?? ''),
+                'image_url' => $meta->image_url ?? null,
                 'quantity' => $qty,
                 'unit_price_cents' => $unit,
                 'line_total_cents' => $line,

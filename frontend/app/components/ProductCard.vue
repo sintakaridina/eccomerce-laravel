@@ -32,13 +32,7 @@ const url = computed(() => `/products/${props.product.slug}`);
         v-if="quickAdd"
         class="absolute inset-x-3 bottom-3 transition duration-250 lg:translate-y-2 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100"
       >
-        <UButton
-          :to="url"
-          block
-          class="h-10 bg-white/85 text-[13px] font-medium text-neutral-950 backdrop-blur-sm hover:bg-white"
-        >
-          Choose options
-        </UButton>
+        <CartChooseModal :product="product" />
       </div>
     </div>
 
