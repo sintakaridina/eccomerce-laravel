@@ -259,7 +259,7 @@ export function createPaymentMockApp(config: MockConfig): {
       return;
     }
 
-    // Trigger webhook for a sandbox payment
+    // Trigger webhook for a sandbox payment (supports async delay_ms for realistic callback simulation)
     const triggerMatch = /^\/sandbox\/payments\/([^/]+)\/trigger$/.exec(path);
     if (method === 'POST' && triggerMatch) {
       const payment = store.get(decodeURIComponent(triggerMatch[1]));
@@ -269,11 +269,18 @@ export function createPaymentMockApp(config: MockConfig): {
       }
       const body = await readJsonBody(req);
       const outcome = (body.outcome as 'succeeded' | 'failed' | 'refunded') ?? 'succeeded';
-      const result = await dispatchWebhook(
-        payment,
-        outcome,
-        typeof body.webhook_url === 'string' ? body.webhook_url : undefined,
-      );
+      const delayMs = Math.max(0, Math.min(15000, Number(body.delay_ms ?? 0)));
+      const overrideUrl = typeof body.webhook_url === 'string' ? body.webhook_url : undefined;
+
+      if (delayMs > 0) {
+        setTimeout(() => {
+          void dispatchWebhook(payment, outcome, overrideUrl);
+        }, delayMs);
+        sendJson(res, 202, { status: 'scheduled', delay_ms: delayMs, payment_id: payment.id });
+        return;
+      }
+
+      const result = await dispatchWebhook(payment, outcome, overrideUrl);
       sendJson(res, 200, { payment, webhook: result });
       return;
     }

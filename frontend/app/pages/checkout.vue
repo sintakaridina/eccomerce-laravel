@@ -61,6 +61,64 @@ const newAddress = reactive({
 const submitting = ref(false);
 const checkoutResult = ref<CheckoutResponse | null>(null);
 const errorMsg = ref('');
+const polling = ref(false);
+const show3dsModal = ref(false);
+const confirming3ds = ref(false);
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  polling.value = false;
+}
+
+onBeforeUnmount(stopPolling);
+
+function startOrderStatusPolling(orderNumber: string) {
+  stopPolling();
+  polling.value = true;
+  let attempts = 0;
+
+  pollTimer = setInterval(async () => {
+    attempts++;
+    try {
+      const latest = await request<CheckoutResponse['order']>(`/api/v1/orders/${orderNumber}`);
+      if (checkoutResult.value) {
+        checkoutResult.value = { ...checkoutResult.value, order: latest };
+      }
+      if (latest.status !== 'pending_payment' || attempts >= 25) {
+        stopPolling();
+        await fetchCart();
+      }
+    } catch {
+      if (attempts >= 25) stopPolling();
+    }
+  }, 1000);
+}
+
+async function resolve3dsChallenge(outcome: 'succeeded' | 'failed') {
+  if (!checkoutResult.value) return;
+  confirming3ds.value = true;
+  try {
+    await $fetch(`${config.public.paymentSandboxUrl}/sandbox/payments/${checkoutResult.value.payment.provider_payment_id}/trigger`, {
+      method: 'POST',
+      body: { outcome, delay_ms: 1200 },
+    });
+    show3dsModal.value = false;
+    startOrderStatusPolling(checkoutResult.value.order.order_number);
+  } finally {
+    confirming3ds.value = false;
+  }
+}
+
+function resetCheckoutForRetry() {
+  stopPolling();
+  checkoutResult.value = null;
+  errorMsg.value = '';
+  fetchCart();
+}
 
 onMounted(async () => {
   await fetchMe();
@@ -124,20 +182,20 @@ async function submitCheckout() {
     });
 
     const outcome = resolveCardOutcome();
-    if (outcome === 'succeeded' || outcome === 'failed') {
-      try {
-        await $fetch(`${config.public.paymentSandboxUrl}/sandbox/payments/${res.payment.provider_payment_id}/trigger`, {
-          method: 'POST',
-          body: { outcome },
-        });
-        const refreshed = await request<CheckoutResponse['order']>(`/api/v1/orders/${res.order.order_number}`);
-        res.order = refreshed;
-      } catch {
-        // Keep initial response if webhook trigger is delayed
-      }
+    checkoutResult.value = res;
+
+    if (outcome === 'pending') {
+      // Realistic inline 3D Secure bank verification challenge
+      show3dsModal.value = true;
+    } else {
+      // Schedule realistic async webhook callback (~2.2s) and auto-poll order status
+      void $fetch(`${config.public.paymentSandboxUrl}/sandbox/payments/${res.payment.provider_payment_id}/trigger`, {
+        method: 'POST',
+        body: { outcome, delay_ms: 2200 },
+      }).catch(() => {});
+      startOrderStatusPolling(res.order.order_number);
     }
 
-    checkoutResult.value = res;
     await fetchCart();
   } catch (e: unknown) {
     const fetchErr = e as { data?: { detail?: string; title?: string }; message?: string };
@@ -164,40 +222,163 @@ async function submitCheckout() {
     </div>
 
     <div v-else-if="checkoutResult" class="max-w-xl mx-auto rounded-lg border border-[#ededed] bg-white p-8 space-y-6 text-center">
-      <div class="mx-auto size-12 rounded-full bg-green-50 flex items-center justify-center">
-        <UIcon name="i-lucide-check" class="size-6 text-green-700" />
-      </div>
-      <div>
-        <p class="text-sm text-[#5c5e62]">Order placed</p>
-        <h2 class="text-2xl font-medium text-neutral-950 mt-1">{{ checkoutResult.order.order_number }}</h2>
-      </div>
-      <dl class="border-y border-[#ededed] py-4 text-sm space-y-2 text-left">
+      <!-- State 1: Pending / Processing async webhook callback -->
+      <template v-if="checkoutResult.order.status === 'pending_payment'">
+        <div class="mx-auto size-14 rounded-full bg-[#f4f4f4] flex items-center justify-center">
+          <UIcon name="i-lucide-loader-2" class="size-7 text-neutral-950 animate-spin" />
+        </div>
+        <div>
+          <p class="text-sm text-[#5c5e62]">Authorizing with {{ checkoutResult.payment.provider === 'stripe' ? 'Stripe' : 'Adyen' }}...</p>
+          <h2 class="text-2xl font-medium text-neutral-950 mt-1">Processing your payment</h2>
+          <p class="text-sm text-[#5c5e62] mt-2">
+            Please wait while we confirm your transaction. This page will update automatically.
+          </p>
+        </div>
+      </template>
+
+      <!-- State 2: Paid / Confirmed -->
+      <template v-else-if="checkoutResult.order.status === 'paid'">
+        <div class="mx-auto size-14 rounded-full bg-green-50 flex items-center justify-center">
+          <UIcon name="i-lucide-check" class="size-7 text-green-700" />
+        </div>
+        <div>
+          <p class="text-sm text-green-700 font-medium">Payment confirmed</p>
+          <h2 class="text-2xl font-medium text-neutral-950 mt-1">Thank you for your order!</h2>
+          <p class="text-sm text-[#5c5e62] mt-2">
+            Your payment was authorized and your order is now being prepared.
+          </p>
+        </div>
+      </template>
+
+      <!-- State 3: Declined / Cancelled -->
+      <template v-else>
+        <div class="mx-auto size-14 rounded-full bg-red-50 flex items-center justify-center">
+          <UIcon name="i-lucide-x" class="size-7 text-red-700" />
+        </div>
+        <div>
+          <p class="text-sm text-red-700 font-medium">Payment declined</p>
+          <h2 class="text-2xl font-medium text-neutral-950 mt-1">Your card was not authorized</h2>
+          <p class="text-sm text-[#5c5e62] mt-2">
+            No charges were made and reserved items have been released. You can try another payment method.
+          </p>
+        </div>
+      </template>
+
+      <dl class="border-y border-[#ededed] py-4 text-sm space-y-2.5 text-left">
+        <div class="flex justify-between">
+          <dt class="text-[#5c5e62]">Order number</dt>
+          <dd class="font-medium text-neutral-950">{{ checkoutResult.order.order_number }}</dd>
+        </div>
         <div class="flex justify-between">
           <dt class="text-[#5c5e62]">Status</dt>
-          <dd class="font-medium capitalize text-neutral-950">{{ checkoutResult.order.status.replace('_', ' ') }}</dd>
+          <dd>
+            <span
+              class="inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium capitalize"
+              :class="
+                checkoutResult.order.status === 'paid'
+                  ? 'bg-green-50 text-green-700'
+                  : checkoutResult.order.status === 'pending_payment'
+                    ? 'bg-amber-50 text-amber-700'
+                    : 'bg-red-50 text-red-700'
+              "
+            >
+              {{ checkoutResult.order.status.replace('_', ' ') }}
+            </span>
+          </dd>
         </div>
         <div class="flex justify-between">
-          <dt class="text-[#5c5e62]">Payment Provider</dt>
+          <dt class="text-[#5c5e62]">Payment method</dt>
           <dd class="font-medium uppercase text-neutral-950">{{ checkoutResult.payment.provider }}</dd>
-        </div>
-        <div class="flex justify-between">
-          <dt class="text-[#5c5e62]">Payment Reference</dt>
-          <dd class="font-mono text-xs text-neutral-950">{{ checkoutResult.payment.provider_payment_id }}</dd>
         </div>
         <div class="flex justify-between">
           <dt class="text-[#5c5e62]">Total</dt>
           <dd class="font-medium text-neutral-950">{{ formatMoney(checkoutResult.order.total_cents, checkoutResult.order.currency) }}</dd>
         </div>
       </dl>
+
       <div class="space-y-3">
-        <UButton :to="checkoutResult.payment.sandbox_url" target="_blank" external block size="xl" class="bg-neutral-950 text-white hover:bg-neutral-800">
-          Complete payment
+        <UButton
+          v-if="checkoutResult.order.status === 'pending_payment' && !polling"
+          block
+          size="xl"
+          class="bg-neutral-950 text-white hover:bg-neutral-800"
+          @click="show3dsModal = true"
+        >
+          Complete 3D Secure verification
         </UButton>
-        <UButton to="/account" variant="soft" color="neutral" block size="xl">
-          View order history
+        <UButton
+          v-else-if="checkoutResult.order.status === 'paid'"
+          :to="`/account/orders/${checkoutResult.order.order_number}`"
+          block
+          size="xl"
+          class="bg-neutral-950 text-white hover:bg-neutral-800"
+        >
+          View order details
+        </UButton>
+        <UButton
+          v-else-if="checkoutResult.order.status === 'cancelled'"
+          block
+          size="xl"
+          class="bg-neutral-950 text-white hover:bg-neutral-800"
+          @click="resetCheckoutForRetry"
+        >
+          Try another card
+        </UButton>
+        <UButton to="/collections/all" variant="soft" color="neutral" block size="xl" class="bg-[#f4f4f4] text-neutral-950">
+          Continue shopping
         </UButton>
       </div>
     </div>
+
+    <!-- Inline Realistic 3D Secure Bank Verification Modal -->
+    <UModal
+      v-model:open="show3dsModal"
+      title="3D Secure Verification"
+      description="Your bank requires additional verification to authorize this payment."
+      :ui="{ content: 'bg-white text-neutral-950 max-w-md' }"
+    >
+      <template #body>
+        <div v-if="checkoutResult" class="space-y-4 text-sm">
+          <div class="rounded-lg bg-[#f4f4f4] p-4 space-y-1.5">
+            <div class="flex justify-between">
+              <span class="text-[#5c5e62]">Merchant</span>
+              <span class="font-medium text-neutral-950">Nuxt Shop</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#5c5e62]">Amount</span>
+              <span class="font-medium text-neutral-950">{{ formatMoney(checkoutResult.order.total_cents, checkoutResult.order.currency) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#5c5e62]">Card</span>
+              <span class="font-mono text-xs text-neutral-950">•••• {{ cardForm.number.slice(-4) }}</span>
+            </div>
+          </div>
+          <p class="text-xs text-[#5c5e62]">
+            Confirm this transaction with your card issuer to complete payment.
+          </p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-3">
+          <UButton
+            color="neutral"
+            variant="soft"
+            size="xl"
+            :disabled="confirming3ds"
+            label="Decline"
+            class="bg-[#f4f4f4] text-neutral-950"
+            @click="resolve3dsChallenge('failed')"
+          />
+          <UButton
+            size="xl"
+            :loading="confirming3ds"
+            label="Authorize payment"
+            class="bg-neutral-950 text-white hover:bg-neutral-800"
+            @click="resolve3dsChallenge('succeeded')"
+          />
+        </div>
+      </template>
+    </UModal>
 
     <div v-else class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10">
       <div class="lg:col-span-7 space-y-8">
