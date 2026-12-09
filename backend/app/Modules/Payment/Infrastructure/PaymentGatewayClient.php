@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Payment\Infrastructure;
 
+use App\Modules\Payment\Domain\PaymentGatewayInterface;
 use App\Shared\Domain\DomainException;
 use Illuminate\Support\Facades\Http;
 
-final class PaymentGatewayClient
+final class PaymentGatewayClient implements PaymentGatewayInterface
 {
     private CircuitBreaker $cb;
 

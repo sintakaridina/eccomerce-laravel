@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Http\Middleware;
 
-use App\Modules\Customer\Infrastructure\JwtTokenService;
+use App\Modules\Customer\Domain\TokenServiceInterface;
 use App\Shared\Domain\DomainException;
 use Closure;
 use Illuminate\Http\Request;
@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class JwtAuthMiddleware
 {
-    public function __construct(private readonly JwtTokenService $jwt) {}
+    public function __construct(private readonly TokenServiceInterface $jwt) {}
 
     public function handle(Request $request, Closure $next, string $mode = 'required'): Response
     {

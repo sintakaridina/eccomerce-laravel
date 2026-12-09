@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Customer\Infrastructure;
 
+use App\Modules\Customer\Domain\TokenServiceInterface;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
-final class JwtTokenService
+final class JwtTokenService implements TokenServiceInterface
 {
     public function __construct(
         private readonly string $secret,

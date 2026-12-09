@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Modules\Customer\Application;
 
-use App\Modules\Customer\Infrastructure\JwtTokenService;
+use App\Modules\Customer\Domain\CustomerRepositoryInterface;
+use App\Modules\Customer\Domain\TokenServiceInterface;
 use App\Shared\Domain\DomainException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/**
+ * Application Service Layer for Customer Auth, Profile & Addresses (pure DIP).
+ */
 final class CustomerService
 {
-    public function __construct(private readonly JwtTokenService $jwt) {}
+    public function __construct(
+        private readonly CustomerRepositoryInterface $customers,
+        private readonly TokenServiceInterface $tokens,
+    ) {}
 
     /** @return array<string, mixed> */
     public function register(string $email, string $password, string $fullName, ?string $phone, string $ua, string $ip): array
@@ -21,23 +27,12 @@ final class CustomerService
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || trim($fullName) === '') {
             throw DomainException::validation('Valid email, password (min 8 chars), and full_name are required.');
         }
-        $exists = DB::connection('mysql')->table('users')->where('email', $email)->exists();
-        if ($exists) {
+        if ($this->customers->emailExists($email)) {
             throw DomainException::conflict('Email already registered.');
         }
 
         $id = (string) Str::uuid();
-        DB::connection('mysql')->table('users')->insert([
-            'id' => $id,
-            'email' => $email,
-            'password_hash' => Hash::make($password),
-            'full_name' => trim($fullName),
-            'phone' => $phone,
-            'role' => 'customer',
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->customers->createUser($id, $email, Hash::make($password), trim($fullName), $phone, 'customer');
 
         return $this->issueTokens($id, $email, 'customer', $ua, $ip);
     }
@@ -45,29 +40,30 @@ final class CustomerService
     /** @return array<string, mixed> */
     public function login(string $email, string $password, string $ua, string $ip): array
     {
-        $user = DB::connection('mysql')->table('users')->where('email', strtolower(trim($email)))->first();
-        if ($user === null || !$user->is_active || !Hash::check($password, (string) $user->password_hash)) {
+        $user = $this->customers->findByEmail(strtolower(trim($email)));
+        if ($user === null || empty($user['is_active']) || !Hash::check($password, (string) $user['password_hash'])) {
             throw DomainException::unauthorized('Invalid credentials.');
         }
 
-        return $this->issueTokens((string) $user->id, (string) $user->email, (string) $user->role, $ua, $ip);
+        return $this->issueTokens((string) $user['id'], (string) $user['email'], (string) $user['role'], $ua, $ip);
     }
 
     /** @return array<string, mixed> */
     public function refresh(string $plainRefresh, string $ua, string $ip): array
     {
         $hash = hash('sha256', $plainRefresh);
-        $stored = DB::connection('mysql')->table('refresh_tokens')->where('token_hash', $hash)->first();
-        if ($stored === null || $stored->revoked_at !== null || now()->greaterThan($stored->expires_at)) {
+        $stored = $this->customers->findRefreshToken($hash);
+        if ($stored === null || $stored['revoked_at'] !== null || now()->greaterThan($stored['expires_at'])) {
             throw DomainException::unauthorized('Invalid or expired refresh token.');
         }
-        DB::connection('mysql')->table('refresh_tokens')->where('token_hash', $hash)->update(['revoked_at' => now()]);
-        $user = DB::connection('mysql')->table('users')->where('id', $stored->user_id)->first();
-        if ($user === null || !$user->is_active) {
+
+        $this->customers->revokeRefreshToken($hash);
+        $user = $this->customers->findById((string) $stored['user_id']);
+        if ($user === null || empty($user['is_active'])) {
             throw DomainException::unauthorized();
         }
 
-        return $this->issueTokens((string) $user->id, (string) $user->email, (string) $user->role, $ua, $ip);
+        return $this->issueTokens((string) $user['id'], (string) $user['email'], (string) $user['role'], $ua, $ip);
     }
 
     public function logout(string $plainRefresh): void
@@ -75,32 +71,25 @@ final class CustomerService
         if ($plainRefresh === '') {
             return;
         }
-        DB::connection('mysql')->table('refresh_tokens')
-            ->where('token_hash', hash('sha256', $plainRefresh))
-            ->update(['revoked_at' => now()]);
+        $this->customers->revokeRefreshToken(hash('sha256', $plainRefresh));
     }
 
     /** @return array<string, mixed> */
     public function getProfile(string $userId): array
     {
-        $u = DB::connection('mysql')->table('users')
-            ->select(['id', 'email', 'full_name', 'phone', 'role', 'created_at'])
-            ->where('id', $userId)->first();
-        if ($u === null) {
+        $user = $this->customers->findById($userId);
+        if ($user === null) {
             throw DomainException::notFound('User not found.');
         }
+        unset($user['is_active']);
 
-        return (array) $u;
+        return $user;
     }
 
     /** @return array<string, mixed> */
     public function updateProfile(string $userId, string $fullName, ?string $phone): array
     {
-        DB::connection('mysql')->table('users')->where('id', $userId)->update([
-            'full_name' => trim($fullName),
-            'phone' => $phone,
-            'updated_at' => now(),
-        ]);
+        $this->customers->updateProfile($userId, trim($fullName), $phone);
 
         return $this->getProfile($userId);
     }
@@ -108,20 +97,17 @@ final class CustomerService
     /** @return list<array<string, mixed>> */
     public function listAddresses(string $userId): array
     {
-        return DB::connection('mysql')->table('user_addresses')
-            ->where('user_id', $userId)
-            ->orderByDesc('is_default_shipping')
-            ->get()
-            ->map(static fn (object $r): array => (array) $r)
-            ->all();
+        return $this->customers->listAddresses($userId);
     }
 
-    /** @param array<string, mixed> $input */
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function createAddress(string $userId, array $input): array
     {
-        $id = (string) Str::uuid();
-        $row = [
-            'id' => $id,
+        return $this->customers->createAddress([
+            'id' => (string) Str::uuid(),
             'user_id' => $userId,
             'label' => (string) ($input['label'] ?? 'Home'),
             'recipient_name' => (string) $input['recipient_name'],
@@ -136,44 +122,40 @@ final class CustomerService
             'is_default_billing' => (bool) ($input['is_default_billing'] ?? false),
             'created_at' => now(),
             'updated_at' => now(),
-        ];
-        DB::connection('mysql')->table('user_addresses')->insert($row);
-
-        return $row;
+        ]);
     }
 
-    /** @param array<string, mixed> $input */
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function updateAddress(string $userId, string $addressId, array $input): array
     {
-        $affected = DB::connection('mysql')->table('user_addresses')
-            ->where('id', $addressId)
-            ->where('user_id', $userId)
-            ->update([
-                'label' => (string) ($input['label'] ?? 'Home'),
-                'recipient_name' => (string) $input['recipient_name'],
-                'phone' => $input['phone'] ?? null,
-                'line1' => (string) $input['line1'],
-                'line2' => $input['line2'] ?? null,
-                'city' => (string) $input['city'],
-                'state' => $input['state'] ?? null,
-                'postal_code' => (string) $input['postal_code'],
-                'country_code' => strtoupper((string) ($input['country_code'] ?? 'US')),
-                'is_default_shipping' => (bool) ($input['is_default_shipping'] ?? false),
-                'is_default_billing' => (bool) ($input['is_default_billing'] ?? false),
-                'updated_at' => now(),
-            ]);
-        if ($affected === 0) {
+        $updated = $this->customers->updateAddress($userId, $addressId, [
+            'label' => (string) ($input['label'] ?? 'Home'),
+            'recipient_name' => (string) $input['recipient_name'],
+            'phone' => $input['phone'] ?? null,
+            'line1' => (string) $input['line1'],
+            'line2' => $input['line2'] ?? null,
+            'city' => (string) $input['city'],
+            'state' => $input['state'] ?? null,
+            'postal_code' => (string) $input['postal_code'],
+            'country_code' => strtoupper((string) ($input['country_code'] ?? 'US')),
+            'is_default_shipping' => (bool) ($input['is_default_shipping'] ?? false),
+            'is_default_billing' => (bool) ($input['is_default_billing'] ?? false),
+            'updated_at' => now(),
+        ]);
+
+        if ($updated === null) {
             throw DomainException::notFound('Address not found.');
         }
 
-        return (array) DB::connection('mysql')->table('user_addresses')->where('id', $addressId)->first();
+        return $updated;
     }
 
     public function deleteAddress(string $userId, string $addressId): void
     {
-        $deleted = DB::connection('mysql')->table('user_addresses')
-            ->where('id', $addressId)->where('user_id', $userId)->delete();
-        if ($deleted === 0) {
+        if (!$this->customers->deleteAddress($userId, $addressId)) {
             throw DomainException::notFound('Address not found.');
         }
     }
@@ -181,23 +163,22 @@ final class CustomerService
     /** @return array<string, mixed> */
     private function issueTokens(string $userId, string $email, string $role, string $ua, string $ip): array
     {
-        $access = $this->jwt->generateAccessToken($userId, $email, $role);
-        $refresh = $this->jwt->generateRefreshToken();
-        DB::connection('mysql')->table('refresh_tokens')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $userId,
-            'token_hash' => $refresh['hash'],
-            'expires_at' => now()->addSeconds($this->jwt->refreshTtlSeconds()),
-            'user_agent' => substr($ua, 0, 255),
-            'ip_address' => $ip,
-            'created_at' => now(),
-        ]);
+        $access = $this->tokens->generateAccessToken($userId, $email, $role);
+        $refresh = $this->tokens->generateRefreshToken();
+        $this->customers->storeRefreshToken(
+            (string) Str::uuid(),
+            $userId,
+            $refresh['hash'],
+            now()->addSeconds($this->tokens->refreshTtlSeconds()),
+            $ua,
+            $ip,
+        );
 
         return [
             'access_token' => $access,
             'refresh_token' => $refresh['plain'],
             'token_type' => 'Bearer',
-            'expires_in' => $this->jwt->accessTtlSeconds(),
+            'expires_in' => $this->tokens->accessTtlSeconds(),
             'user' => $this->getProfile($userId),
         ];
     }

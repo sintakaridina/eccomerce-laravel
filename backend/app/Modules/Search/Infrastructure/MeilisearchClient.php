@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Search\Infrastructure;
 
+use App\Modules\Search\Domain\SearchEngineInterface;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 
-final class MeilisearchClient
+final class MeilisearchClient implements SearchEngineInterface
 {
     private const INDEX = 'products';
     private const SYNCED_CACHE_KEY = 'meili:products:synced';
