@@ -6,6 +6,47 @@ const { cart, fetchCart } = useCart();
 const { request, cartSession } = useShopApi();
 
 const provider = ref<'stripe' | 'adyen'>('stripe');
+const config = useRuntimeConfig();
+
+const cardForm = reactive({
+  holderName: 'Alex Mercer',
+  number: '4242 4242 4242 4242',
+  expiry: '12/28',
+  cvc: '424',
+});
+
+const TEST_CARDS = {
+  stripe: [
+    { label: 'Success (Visa)', number: '4242 4242 4242 4242', expiry: '12/28', cvc: '424', outcome: 'succeeded' as const },
+    { label: 'Declined', number: '4000 0000 0000 0002', expiry: '12/28', cvc: '111', outcome: 'failed' as const },
+    { label: 'Pending / 3DS', number: '4000 0000 0000 3220', expiry: '12/28', cvc: '322', outcome: 'pending' as const },
+  ],
+  adyen: [
+    { label: 'Authorised (Visa)', number: '4111 1111 1111 1111', expiry: '03/30', cvc: '737', outcome: 'succeeded' as const },
+    { label: 'Refused', number: '4111 1111 1111 0000', expiry: '03/30', cvc: '000', outcome: 'failed' as const },
+    { label: 'Pending / 3DS', number: '5500 0000 0000 0004', expiry: '03/30', cvc: '737', outcome: 'pending' as const },
+  ],
+};
+
+function selectProvider(p: 'stripe' | 'adyen') {
+  provider.value = p;
+  const first = TEST_CARDS[p][0];
+  cardForm.number = first.number;
+  cardForm.expiry = first.expiry;
+  cardForm.cvc = first.cvc;
+}
+
+function applyTestCard(card: { number: string; expiry: string; cvc: string }) {
+  cardForm.number = card.number;
+  cardForm.expiry = card.expiry;
+  cardForm.cvc = card.cvc;
+}
+
+function resolveCardOutcome(): 'succeeded' | 'failed' | 'pending' {
+  const digits = cardForm.number.replace(/\s+/g, '');
+  const matched = TEST_CARDS[provider.value].find((c) => c.number.replace(/\s+/g, '') === digits);
+  return matched ? matched.outcome : 'succeeded';
+}
 const addresses = ref<Address[]>([]);
 const selectedAddressId = ref('');
 const showNewAddress = ref(false);
@@ -66,10 +107,14 @@ async function submitCheckout() {
     errorMsg.value = 'Please select or save a shipping address first.';
     return;
   }
+  if (!cardForm.holderName.trim() || cardForm.number.replace(/\s+/g, '').length < 12) {
+    errorMsg.value = 'Please enter valid card details.';
+    return;
+  }
   submitting.value = true;
   try {
     const idempotencyKey = `chk-${crypto.randomUUID()}`;
-    checkoutResult.value = await request<CheckoutResponse>('/api/v1/checkout', {
+    const res = await request<CheckoutResponse>('/api/v1/checkout', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: {
@@ -77,6 +122,22 @@ async function submitCheckout() {
         shipping_address_id: selectedAddressId.value,
       },
     });
+
+    const outcome = resolveCardOutcome();
+    if (outcome === 'succeeded' || outcome === 'failed') {
+      try {
+        await $fetch(`${config.public.paymentSandboxUrl}/sandbox/payments/${res.payment.provider_payment_id}/trigger`, {
+          method: 'POST',
+          body: { outcome },
+        });
+        const refreshed = await request<CheckoutResponse['order']>(`/api/v1/orders/${res.order.order_number}`);
+        res.order = refreshed;
+      } catch {
+        // Keep initial response if webhook trigger is delayed
+      }
+    }
+
+    checkoutResult.value = res;
     await fetchCart();
   } catch (e: unknown) {
     const fetchErr = e as { data?: { detail?: string; title?: string }; message?: string };
@@ -196,7 +257,7 @@ async function submitCheckout() {
                   ? 'border-neutral-950 bg-[#f8f8f8] shadow-xs'
                   : 'border-[#ededed] bg-white hover:border-[#d0d1d2]'
               "
-              @click="provider = 'stripe'"
+              @click="selectProvider('stripe')"
             >
               <div class="flex items-center justify-between w-full">
                 <div class="flex items-center gap-3">
@@ -261,7 +322,7 @@ async function submitCheckout() {
                   ? 'border-neutral-950 bg-[#f8f8f8] shadow-xs'
                   : 'border-[#ededed] bg-white hover:border-[#d0d1d2]'
               "
-              @click="provider = 'adyen'"
+              @click="selectProvider('adyen')"
             >
               <div class="flex items-center justify-between w-full">
                 <div class="flex items-center gap-3">
@@ -317,6 +378,53 @@ async function submitCheckout() {
                 </span>
               </div>
             </button>
+          </div>
+
+          <!-- Inline Drop-in Card Input Form -->
+          <div class="rounded-xl border border-[#ededed] bg-[#fafafa] p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm font-medium text-neutral-950">
+                {{ provider === 'stripe' ? 'Stripe Card Details' : 'Adyen Card Details' }}
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="tc in TEST_CARDS[provider]"
+                  :key="tc.number"
+                  type="button"
+                  class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition"
+                  :class="
+                    cardForm.number === tc.number
+                      ? 'border-neutral-950 bg-neutral-950 text-white'
+                      : 'border-[#d0d1d2] bg-white text-[#393c41] hover:border-neutral-950'
+                  "
+                  @click="applyTestCard(tc)"
+                >
+                  {{ tc.label }}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2 space-y-1.5">
+                <label class="block text-xs font-medium text-[#393c41]">Cardholder name</label>
+                <UInput v-model="cardForm.holderName" placeholder="Alex Mercer" autocomplete="cc-name" />
+              </div>
+
+              <div class="sm:col-span-2 space-y-1.5">
+                <label class="block text-xs font-medium text-[#393c41]">Card number</label>
+                <UInput v-model="cardForm.number" placeholder="4242 4242 4242 4242" autocomplete="cc-number" />
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-[#393c41]">Expiry date</label>
+                <UInput v-model="cardForm.expiry" placeholder="MM/YY" autocomplete="cc-exp" />
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-[#393c41]">Security code (CVC)</label>
+                <UInput v-model="cardForm.cvc" placeholder="424" autocomplete="cc-csc" />
+              </div>
+            </div>
           </div>
         </section>
       </div>
