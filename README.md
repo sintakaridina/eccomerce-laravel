@@ -43,4 +43,5 @@ Open `http://localhost:8090` → **New Item** → **Pipeline** → **Pipeline sc
 - [Database ERD & Indexing Guide](docs/ERD.md)
 - [System Architecture & High-Traffic Caching](docs/ARCHITECTURE.md)
 - [Payment Test Cards & Promo Codes](docs/PAYMENT_TEST_CARDS.md)
+- [Git Branching, Jenkins CI/CD & VPS Deployment Guide](docs/CICD_VPS_DEPLOY.md)
 - [Architecture Decision Records (ADRs)](docs/ADR/)
