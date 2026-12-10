@@ -12,12 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get update && apt-get install -y --no-install-recommends docker-ce-cli docker-compose-plugin \
     && rm -rf /var/lib/apt/lists/*
 
-# Pre-install essential pipeline plugins (including ssh-agent for VPS deployment)
-RUN jenkins-plugin-cli --plugins \
-    workflow-aggregator \
-    git \
-    github-branch-source \
-    pipeline-stage-view \
-    junit \
-    docker-workflow \
-    ssh-agent
+# Pre-install LTS-compatible pipeline plugins (including github-branch-source & ssh-agent)
+RUN jenkins-plugin-cli \
+    --jenkins-update-center https://updates.jenkins.io/stable/update-center.json \
+    --plugins \
+        workflow-aggregator \
+        git \
+        github-branch-source \
+        pipeline-stage-view \
+        junit \
+        docker-workflow \
+        ssh-agent
